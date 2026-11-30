@@ -257,6 +257,8 @@ export function runRecruitmentSimulation({
       retire65Names,
       yakushoku60Count,
       yakushoku60Names,
+      loss60Count: loss60Total,
+      lossMidCount: lossMidTotal,
       attritionLoss: loss60Total + lossMidTotal
     };
   };
@@ -340,6 +342,8 @@ export function runRecruitmentSimulation({
     retire65Names: [],
     yakushoku60Count: baseYakushokuNames.length,
     yakushoku60Names: baseYakushokuNames,
+    loss60Count: 0,
+    lossMidCount: 0,
     attritionLoss: 0,
     hires: base.newHiresInBaseYear,
     isBase: true,
@@ -356,6 +360,8 @@ export function runRecruitmentSimulation({
       retire65Names,
       yakushoku60Count,
       yakushoku60Names,
+      loss60Count,
+      lossMidCount,
       attritionLoss
     } = applyYearlyReductions(simCohorts, y, step);
 
@@ -385,6 +391,8 @@ export function runRecruitmentSimulation({
       retire65Names,
       yakushoku60Count,
       yakushoku60Names,
+      loss60Count,
+      lossMidCount,
       attritionLoss,
       hires: plannedHire,
       isCustomHire: customHiresByYear[y] !== undefined,

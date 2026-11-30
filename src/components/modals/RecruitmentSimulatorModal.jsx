@@ -17,6 +17,10 @@ const CUD = {
   vermilion: '#D55E00',
   vermilionStripe: '#FFAD75',
   vermilionText: '#C2410C',
+  purple: '#CC79A7',
+  purpleStripe: '#FCE7F3',
+  purpleStroke: '#9D174D',
+  purpleText: '#9D174D',
   yellow: '#F0C808',
   yellowStroke: '#8A6500',
   yellowText: '#926000',
@@ -68,6 +72,20 @@ const SvgSwatch = ({ variant }) => {
           </pattern>
         </defs>
         <rect x="0.5" y="0.5" width="13" height="13" rx="2" fill={`url(#${patId})`} stroke="#9A3412" strokeWidth="1" />
+      </svg>
+    );
+  }
+
+  if (variant === 'purpleStripe') {
+    return (
+      <svg width="13" height="13" viewBox="0 0 14 14" className="inline-block shrink-0 align-middle">
+        <defs>
+          <pattern id={patId} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+            <rect width="5" height="5" fill={CUD.purple} />
+            <line x1="0" y1="0" x2="0" y2="5" stroke={CUD.purpleStripe} strokeWidth="2" />
+          </pattern>
+        </defs>
+        <rect x="0.5" y="0.5" width="13" height="13" rx="2" fill={`url(#${patId})`} stroke={CUD.purpleStroke} strokeWidth="1" />
       </svg>
     );
   }
@@ -440,14 +458,20 @@ export const RecruitmentSimulatorModal = ({
     const padB = isPrint ? 29 : 34;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const maxVal = Math.max(10, ...rows.map(r => Math.max(r.retire65Count, r.yakushoku60Count, r.hires))) + 2;
+    const maxVal =
+      Math.max(
+        10,
+        ...rows.map(r => Math.max(r.retire65Count + Math.round(r.attritionLoss || 0), r.yakushoku60Count, r.hires))
+      ) + 3;
     const stepW = plotW / Math.max(1, rows.length);
     const barW = isPrint
       ? Math.min(12.5, Math.max(7.2, (stepW - 7) / 3))
       : Math.min(15, Math.max(10.5, (stepW - 14) / 3));
     const barGap = barW * 1.12;
     const barNumFont = isPrint && stepW < 34 ? '8.8' : isPrint ? '9.6' : '10.5';
+    const segNumFont = isPrint && stepW < 34 ? '7.8' : isPrint ? '8.4' : '9.0';
     const barPatId = `sim-bar-verm-${idSuffix}`;
+    const attPatId = `sim-bar-purp-${idSuffix}`;
 
     const allRows = sim.yearly;
     const LW = isPrint ? Math.max(668, allRows.length * 34 + 68) : Math.max(760, allRows.length * 52 + 86);
@@ -495,11 +519,17 @@ export const RecruitmentSimulatorModal = ({
         {/* 上段: 年度別イベント人数棒グラフ */}
         <div className="space-y-1.5 sim-avoid-break">
           <div className={`flex flex-wrap items-center justify-between gap-1.5 ${isPrint ? 'text-[10.5px]' : 'text-xs'}`}>
-            <div className="font-bold text-slate-800">①-1 年度別イベント人数（65歳定年退職等・60歳役職定年・正職員採用数）</div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="font-bold text-slate-800">
+              ①-1 年度別イベント人数（65歳定年退職等・離職者数・60歳役職定年・正職員採用数）
+            </div>
+            <div className={`flex flex-wrap items-center ${isPrint ? 'gap-2.5' : 'gap-3'}`}>
               <span className="inline-flex items-center gap-1">
                 <SvgSwatch variant="vermilionStripe" />
                 65歳定年退職等（斜線）
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <SvgSwatch variant="purpleStripe" />
+                離職者数［時短・中途］（積上）
               </span>
               <span className="inline-flex items-center gap-1">
                 <SvgSwatch variant="yellow" />
@@ -522,6 +552,10 @@ export const RecruitmentSimulatorModal = ({
                   <rect width="6" height="6" fill={CUD.vermilion} />
                   <line x1="0" y1="0" x2="0" y2="6" stroke={CUD.vermilionStripe} strokeWidth="2.2" />
                 </pattern>
+                <pattern id={attPatId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+                  <rect width="6" height="6" fill={CUD.purple} />
+                  <line x1="0" y1="0" x2="0" y2="6" stroke={CUD.purpleStripe} strokeWidth="2.2" />
+                </pattern>
               </defs>
               {[0, 1, 2, 3, 4].map(g => {
                 const val = Math.round((maxVal / 4) * g);
@@ -538,13 +572,30 @@ export const RecruitmentSimulatorModal = ({
                 const cxRet = cx - barGap;
                 const cxYak = cx;
                 const cxHir = cx + barGap;
-                const hRet = (r.retire65Count / maxVal) * plotH;
+                const retCount = r.retire65Count;
+                const attCount = Math.round(r.attritionLoss || 0);
+                const totOutCount = retCount + attCount;
+                const loss60Count = r.loss60Count ?? 0;
+                const lossMidCount = r.lossMidCount ?? 0;
+
+                const yBase = padT + plotH;
+                const hRet = (retCount / maxVal) * plotH;
+                const hAtt = (attCount / maxVal) * plotH;
+                const hTotOut = hRet + hAtt;
                 const hYak = (r.yakushoku60Count / maxVal) * plotH;
                 const hHir = (r.hires / maxVal) * plotH;
-                const yTopRet = padT + plotH - hRet;
-                const yTopYak = padT + plotH - hYak;
-                const yTopHir = padT + plotH - hHir;
+                const yTopRet = yBase - hRet;
+                const yTopOut = yBase - hTotOut;
+                const yTopYak = yBase - hYak;
+                const yTopHir = yBase - hHir;
                 const shortEra = `R${r.year - 2018}`;
+
+                const hasBothOut = retCount > 0 && attCount > 0;
+                const retInnerY = hRet >= 10 ? yTopRet + hRet / 2 + 3.0 : yBase - 1.8;
+                const attInnerY = Math.min(yTopOut + hAtt / 2 + 2.8, retInnerY - (isPrint ? 8.6 : 9.4));
+                const totOutTopY = hasBothOut
+                  ? Math.min(yTopOut - 3.5, attInnerY - (isPrint ? 8.8 : 9.6))
+                  : yTopOut - 3.5;
 
                 return (
                   <g
@@ -560,12 +611,25 @@ export const RecruitmentSimulatorModal = ({
                                 <div className="font-bold text-slate-900">
                                   {formatSimEraYear(r.year)}年度{r.isGoalYear ? '（★目標到達年）' : ''}
                                 </div>
-                                <div>65歳定年退職等: <b style={{ color: CUD.vermilionText }}>{r.retire65Count}名</b></div>
-                                {r.retire65Names.length > 0 && (
-                                  <div className="text-slate-500">
-                                    退職対象: {r.retire65Names.slice(0, 12).join('、')}{r.retire65Names.length > 12 ? ' ほか' : ''}
+                                <div>
+                                  退職・離職等 合計: <b className="text-slate-900">{totOutCount}名</b>
+                                </div>
+                                <div className="pl-2 border-l-2 border-slate-200 space-y-0.5">
+                                  <div>
+                                    65歳定年退職等: <b style={{ color: CUD.vermilionText }}>{retCount}名</b>
                                   </div>
-                                )}
+                                  {r.retire65Names.length > 0 && (
+                                    <div className="text-slate-500">
+                                      退職対象: {r.retire65Names.slice(0, 12).join('、')}{r.retire65Names.length > 12 ? ' ほか' : ''}
+                                    </div>
+                                  )}
+                                  <div>
+                                    離職者数(時短・中途): <b style={{ color: CUD.purpleText }}>{attCount}名</b>
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">
+                                    内訳: 60歳離職・時短 {loss60Count}名 ／ 59歳以下中途 {lossMidCount}名
+                                  </div>
+                                </div>
                                 <div>60歳役職定年: <b style={{ color: CUD.yellowText }}>{r.yakushoku60Count}名</b></div>
                                 {r.yakushoku60Names.length > 0 && (
                                   <div className="text-slate-500">
@@ -582,12 +646,102 @@ export const RecruitmentSimulatorModal = ({
                     onMouseLeave={isPrint ? undefined : hideFloatingTip}
                   >
                     <rect x={cx - stepW / 2} y={padT - 16} width={stepW} height={plotH + 16} fill="transparent" />
-                    <rect x={cxRet - barW / 2} y={yTopRet} width={barW} height={hRet} rx="1.5" fill={`url(#${barPatId})`} stroke={CUD.vermilion} strokeWidth="0.8" />
+                    {retCount > 0 && (
+                      <rect
+                        x={cxRet - barW / 2}
+                        y={yTopRet}
+                        width={barW}
+                        height={hRet}
+                        rx={attCount > 0 ? '0.8' : '1.5'}
+                        fill={`url(#${barPatId})`}
+                        stroke={CUD.vermilion}
+                        strokeWidth="0.8"
+                      />
+                    )}
+                    {attCount > 0 && (
+                      <rect
+                        x={cxRet - barW / 2}
+                        y={yTopOut}
+                        width={barW}
+                        height={hAtt}
+                        rx="1.2"
+                        fill={`url(#${attPatId})`}
+                        stroke={CUD.purpleStroke}
+                        strokeWidth="0.85"
+                      />
+                    )}
                     <rect x={cxYak - barW / 2} y={yTopYak} width={barW} height={hYak} rx="1.5" fill={CUD.yellow} stroke={CUD.yellowStroke} strokeWidth="0.9" />
                     <rect x={cxHir - barW / 2} y={yTopHir} width={barW} height={hHir} rx="1.5" fill={CUD.blue} />
-                    <text x={cxRet} y={yTopRet - 3.5} textAnchor="middle" fontSize={barNumFont} fontFamily="monospace" fontWeight={r.retire65Count > 0 ? '700' : '400'} fill={r.retire65Count > 0 ? CUD.vermilionText : '#64748b'} style={HALO_CARD_STYLE}>{r.retire65Count}</text>
-                    <text x={cxYak} y={yTopYak - 3.5} textAnchor="middle" fontSize={barNumFont} fontFamily="monospace" fontWeight={r.yakushoku60Count > 0 ? '700' : '400'} fill={r.yakushoku60Count > 0 ? CUD.yellowText : '#64748b'} style={HALO_CARD_STYLE}>{r.yakushoku60Count}</text>
-                    <text x={cxHir} y={yTopHir - 3.5} textAnchor="middle" fontSize={barNumFont} fontFamily="monospace" fontWeight={r.hires > 0 ? '700' : '400'} fill={r.hires > 0 ? CUD.blueText : '#64748b'} style={HALO_CARD_STYLE}>{r.hires}</text>
+
+                    {hasBothOut ? (
+                      <>
+                        <text
+                          x={cxRet}
+                          y={retInnerY}
+                          textAnchor="middle"
+                          fontSize={segNumFont}
+                          fontFamily="monospace"
+                          fontWeight="700"
+                          fill={CUD.vermilionText}
+                          style={{ pointerEvents: 'none', ...HALO_CARD_STYLE }}
+                        >
+                          {retCount}
+                        </text>
+                        <text
+                          x={cxRet}
+                          y={attInnerY}
+                          textAnchor="middle"
+                          fontSize={segNumFont}
+                          fontFamily="monospace"
+                          fontWeight="700"
+                          fill={CUD.purpleText}
+                          style={{ pointerEvents: 'none', ...HALO_CARD_STYLE }}
+                        >
+                          {attCount}
+                        </text>
+                        <text
+                          x={cxRet}
+                          y={totOutTopY}
+                          textAnchor="middle"
+                          fontSize={barNumFont}
+                          fontFamily="monospace"
+                          fontWeight="700"
+                          fill="#0f172a"
+                          style={{ pointerEvents: 'none', ...HALO_CARD_STYLE }}
+                        >
+                          {totOutCount}
+                        </text>
+                      </>
+                    ) : attCount > 0 ? (
+                      <text
+                        x={cxRet}
+                        y={totOutTopY}
+                        textAnchor="middle"
+                        fontSize={barNumFont}
+                        fontFamily="monospace"
+                        fontWeight="700"
+                        fill={CUD.purpleText}
+                        style={{ pointerEvents: 'none', ...HALO_CARD_STYLE }}
+                      >
+                        {attCount}
+                      </text>
+                    ) : (
+                      <text
+                        x={cxRet}
+                        y={totOutTopY}
+                        textAnchor="middle"
+                        fontSize={barNumFont}
+                        fontFamily="monospace"
+                        fontWeight={retCount > 0 ? '700' : '400'}
+                        fill={retCount > 0 ? CUD.vermilionText : '#64748b'}
+                        style={{ pointerEvents: 'none', ...HALO_CARD_STYLE }}
+                      >
+                        {retCount}
+                      </text>
+                    )}
+
+                    <text x={cxYak} y={yTopYak - 3.5} textAnchor="middle" fontSize={barNumFont} fontFamily="monospace" fontWeight={r.yakushoku60Count > 0 ? '700' : '400'} fill={r.yakushoku60Count > 0 ? CUD.yellowText : '#64748b'} style={{ pointerEvents: 'none', ...HALO_CARD_STYLE }}>{r.yakushoku60Count}</text>
+                    <text x={cxHir} y={yTopHir - 3.5} textAnchor="middle" fontSize={barNumFont} fontFamily="monospace" fontWeight={r.hires > 0 ? '700' : '400'} fill={r.hires > 0 ? CUD.blueText : '#64748b'} style={{ pointerEvents: 'none', ...HALO_CARD_STYLE }}>{r.hires}</text>
                     <text x={cx} y={H - 9} textAnchor="middle" fontSize={isPrint ? '10' : '11'} fontWeight={r.isGoalYear ? '700' : '400'} fill={r.isGoalYear ? CUD.blueText : '#64748b'}>
                       {shortEra}{r.isGoalYear ? '★' : ''}
                     </text>
