@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef, useId } from 'react';
-import { X, TrendingUp, Download, Play, Pause, RotateCcw, Printer, ExternalLink } from 'lucide-react';
+import { X, TrendingUp, Download, Play, Pause, RotateCcw, Printer, ExternalLink, Share2 } from 'lucide-react';
 import { NewWindowPortal } from '../common/NewWindowPortal.jsx';
 import {
   extractSimBaseline,
@@ -7,6 +7,7 @@ import {
   formatSimEraYear,
   exportSimulationCsv
 } from '../../utils/recruitmentSimulator.js';
+import { downloadSimulatorHtml } from '../../utils/exportSimulatorHtml.js';
 
 // CUD (Okabe-Ito) 色覚多様性配慮パレット（ライト・印刷背景用）
 const CUD = {
@@ -165,6 +166,12 @@ export const RecruitmentSimulatorModal = ({
   const [showNamesInTable, setShowNamesInTable] = useState(false);
   const [printIncludeNames, setPrintIncludeNames] = useState(true);
 
+  // HTML保存・共有ダイアログ用ステート
+  const [isHtmlSaveOpen, setIsHtmlSaveOpen] = useState(false);
+  const [htmlSaveFileName, setHtmlSaveFileName] = useState('');
+  const [htmlSaveMemo, setHtmlSaveMemo] = useState('');
+  const [htmlIncludeNames, setHtmlIncludeNames] = useState(true);
+
   const activeWinProp = manualWindow && !manualWindow.closed ? manualWindow : targetWindow;
 
   useEffect(() => {
@@ -202,6 +209,7 @@ export const RecruitmentSimulatorModal = ({
       resetToCurrentPlan(base);
       setPyramidIdx(0);
       setIsPlaying(false);
+      setIsHtmlSaveOpen(false);
     }
   }, [isOpen, baseMode, activePlanId]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -246,16 +254,22 @@ export const RecruitmentSimulatorModal = ({
     return () => clearInterval(id);
   }, [isPlaying, sim.horizon]);
 
-  // 表示中のウィンドウ側のEscキーでのみ閉じる（親ウィンドウでの作業中のEsc誤閉鎖を防止）
+  // 表示中のウィンドウ側のEscキーでのみ閉じる（HTML保存モーダル表示中はそちらのみ閉じる）
   useEffect(() => {
     if (!isOpen) return undefined;
     const win = rootRef.current?.ownerDocument?.defaultView || window;
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (isHtmlSaveOpen) {
+          setIsHtmlSaveOpen(false);
+        } else {
+          onClose();
+        }
+      }
     };
     win.addEventListener('keydown', onKey);
     return () => win.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose, portalBlocked]);
+  }, [isOpen, onClose, portalBlocked, isHtmlSaveOpen]);
 
   const handleApplyRecommended = () => {
     setCustomHiresByYear({});
@@ -284,6 +298,52 @@ export const RecruitmentSimulatorModal = ({
     });
     setBaseAnnualHire(Math.min(35, Math.max(0, Math.round(nextSim.recommendedAnnualHire))));
     setPostGoalAnnualHire(Math.min(35, Math.max(0, Math.round(nextSim.postGoalRecommendedHire))));
+  };
+
+  const handleOpenHtmlSaveModal = () => {
+    setIsPlaying(false);
+    setTooltip(null);
+    const defaultFn = `採用計画シミュレーション_${formatSimEraYear(targetYear)}_${planName}`;
+    setHtmlSaveFileName(prev => prev || defaultFn);
+    setIsHtmlSaveOpen(true);
+  };
+
+  const handleConfirmHtmlSave = (e) => {
+    if (e) e.preventDefault();
+    const ownerDoc = rootRef.current?.ownerDocument || document;
+    downloadSimulatorHtml({
+      fileName: htmlSaveFileName || `採用計画シミュレーション_${formatSimEraYear(targetYear)}_${planName}`,
+      ownerDocument: ownerDoc,
+      employees,
+      departments,
+      targetYear,
+      planName,
+      currentFileName,
+      includeNames: htmlIncludeNames,
+      shareMemo: htmlSaveMemo,
+      initialState: {
+        baseMode,
+        activeTab,
+        selectedHorizon,
+        strategy,
+        tempMode,
+        startHeadcount,
+        goalYears,
+        goalHeadcount,
+        baseAnnualHire,
+        postGoalAnnualHire,
+        age60DropPct,
+        midAttritionPct,
+        customHiresByYear,
+        pyramidIdx,
+        pyramidViewMode,
+        printScope,
+        bindingMode,
+        showNamesInTable,
+        printIncludeNames
+      }
+    });
+    setIsHtmlSaveOpen(false);
   };
 
   const handlePrint = (e) => {
@@ -1861,6 +1921,15 @@ export const RecruitmentSimulatorModal = ({
               <Download className="w-3.5 h-3.5" /> CSV出力
             </button>
 
+            <button
+              type="button"
+              onClick={handleOpenHtmlSaveModal}
+              className="flex items-center gap-1 bg-teal-700 hover:bg-teal-800 text-white px-2.5 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer"
+              title="現在の試算条件・調整状態を反映した単一HTMLファイルを保存・共有します（オフライン閲覧・再試算対応）"
+            >
+              <Share2 className="w-3.5 h-3.5" /> HTML保存・共有
+            </button>
+
             {portalBlocked && (
               <button
                 type="button"
@@ -2182,6 +2251,148 @@ export const RecruitmentSimulatorModal = ({
             style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}
           >
             {tooltip.content}
+          </div>
+        )}
+
+        {/* HTML保存・共有 設定モーダル */}
+        {isHtmlSaveOpen && (
+          <div
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center z-[150] p-4 sim-no-print"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsHtmlSaveOpen(false);
+            }}
+          >
+            <form
+              onSubmit={handleConfirmHtmlSave}
+              className="bg-white rounded-xl p-5 w-full max-w-md shadow-2xl border-t-4 border-teal-700 space-y-4 text-xs text-slate-800"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+                  <Share2 className="w-4 h-4 text-teal-700" />
+                  <span>試算状態のHTML保存・共有</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsHtmlSaveOpen(false)}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-[11.5px] text-slate-600">
+                <div className="font-bold text-slate-800">保存される現在の試算条件</div>
+                <div>
+                  ・目標: 現状<b>{sim.startHeadcount}名</b> → <b>{sim.goalYears}年後</b>に<b>{sim.goalHeadcount}名</b>（分析期間: {sim.horizon}年間）
+                </div>
+                <div>
+                  ・方式:{' '}
+                  <b>
+                    {isLevel
+                      ? `平準化採用 ${baseAnnualHire}名/年${sim.horizon > sim.goalYears ? `（到達後 ${postGoalAnnualHire}名/年）` : ''}`
+                      : '単年度欠員補充'}
+                  </b>
+                  {hasCustomHires ? ' ＋個別年度手動調整あり' : ''}
+                </div>
+                <div>
+                  ・減率: 60歳離職・時短 {age60DropPct}% ／ 59歳以下中途 {midAttritionPct.toFixed(1)}%
+                </div>
+                <div className="text-[11px] text-teal-800 pt-0.5">
+                  ※ネット接続不要の単一HTMLとして出力され、共有先でもスライダー再試算や「保存時の条件に戻す」操作が可能です。
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    保存ファイル名 <span className="font-normal text-slate-500">(.htmlは自動付与)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={htmlSaveFileName}
+                    onChange={(e) => setHtmlSaveFileName(e.target.value)}
+                    autoFocus
+                    className="w-full bg-white border border-slate-300 rounded-md px-2.5 py-1.5 text-xs font-semibold text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    共有メモ <span className="font-normal text-slate-500">（任意・画面上部と印刷ヘッダーに表示）</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={htmlSaveMemo}
+                    onChange={(e) => setHtmlSaveMemo(e.target.value)}
+                    placeholder="例：年間採用6名で10年後現員維持を目指すケース"
+                    className="w-full bg-white border border-slate-300 rounded-md px-2.5 py-1.5 text-xs text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">
+                    個人名（65歳退職・60歳役職定年の対象者氏名）の扱い
+                  </label>
+                  <div className="space-y-1.5">
+                    <label
+                      className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer ${
+                        htmlIncludeNames ? 'border-teal-600 bg-teal-50/50' : 'border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="simHtmlIncludeNames"
+                        checked={htmlIncludeNames}
+                        onChange={() => setHtmlIncludeNames(true)}
+                        className="mt-0.5 accent-teal-700"
+                      />
+                      <div>
+                        <div className="font-bold text-slate-800">対象者氏名を含めて保存する</div>
+                        <div className="text-[11px] text-slate-500">
+                          ツールチップ・一覧表④・印刷時氏名表で退職・役職定年の対象者氏名を確認できます
+                        </div>
+                      </div>
+                    </label>
+
+                    <label
+                      className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer ${
+                        !htmlIncludeNames ? 'border-teal-600 bg-teal-50/50' : 'border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="simHtmlIncludeNames"
+                        checked={!htmlIncludeNames}
+                        onChange={() => setHtmlIncludeNames(false)}
+                        className="mt-0.5 accent-teal-700"
+                      />
+                      <div>
+                        <div className="font-bold text-slate-800">氏名を含めない（人数データのみ）</div>
+                        <div className="text-[11px] text-slate-500">
+                          HTMLファイル内部からも個人名データを完全に除外して安全に共有できます
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setIsHtmlSaveOpen(false)}
+                  className="px-3.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 font-semibold cursor-pointer"
+                >
+                  キャンセル
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white font-bold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> HTMLファイルを保存
+                </button>
+              </div>
+            </form>
           </div>
         )}
 

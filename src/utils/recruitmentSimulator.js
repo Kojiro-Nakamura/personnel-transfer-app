@@ -180,7 +180,7 @@ export function runRecruitmentSimulation({
     }
     if (!cohorts[effectiveBFY]) cohorts[effectiveBFY] = { existing: 0, hired: 0, names: [] };
     cohorts[effectiveBFY].existing += 1;
-    cohorts[effectiveBFY].names.push(s.name);
+    if (s.name) cohorts[effectiveBFY].names.push(s.name);
   });
 
   const applyYearlyReductions = (cMap, y, step) => {
@@ -330,7 +330,8 @@ export function runRecruitmentSimulation({
   const simCohorts = JSON.parse(JSON.stringify(cohorts));
 
   const snap0 = summarizeSnapshots(simCohorts, base.baseYear);
-  const baseYakushokuNames = base.activeStaff.filter(s => !s.isTemp && s.ageAtBase === 60).map(s => s.name);
+  const baseYakushokuStaff = base.activeStaff.filter(s => !s.isTemp && s.ageAtBase === 60);
+  const baseYakushokuNames = baseYakushokuStaff.map(s => s.name).filter(Boolean);
   yearly.push({
     step: 0,
     year: base.baseYear,
@@ -340,7 +341,7 @@ export function runRecruitmentSimulation({
     tempShortageSlots: tempMode === 'replace_temp' ? base.tempCount : 0,
     retire65Count: 0,
     retire65Names: [],
-    yakushoku60Count: baseYakushokuNames.length,
+    yakushoku60Count: baseYakushokuStaff.length,
     yakushoku60Names: baseYakushokuNames,
     loss60Count: 0,
     lossMidCount: 0,
