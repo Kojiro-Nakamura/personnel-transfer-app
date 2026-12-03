@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useMemo, useEffect, useState, useCallback, useSyncExternalStore } from 'react';
 import { INITIAL_DEPARTMENTS, INITIAL_EMPLOYEES } from '../constants/initialData.js';
 import { useAppHistory } from '../hooks/useAppHistory.js';
 import { useAppMutations } from '../hooks/useAppMutations.js';
@@ -8,6 +8,84 @@ import { STORAGE_KEY } from '../constants/config.js';
 import { getGradeLevel } from '../utils/helpers.js';
 export const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
+
+const NOOP_UNSUBSCRIBE = () => {};
+
+function createHoverStore() {
+  let currentId = null;
+  let isScrolling = false;
+  let scrollTimer = null;
+  const listenersById = new Map();
+
+  const notifyId = (id) => {
+    if (!id) return;
+    const set = listenersById.get(id);
+    if (set) {
+      set.forEach((fn) => fn());
+    }
+  };
+
+  return {
+    getHoveredId: () => currentId,
+    setHoveredId: (nextId) => {
+      if (isScrolling && nextId !== null) return;
+      if (currentId === nextId) return;
+      const prevId = currentId;
+      currentId = nextId;
+      notifyId(prevId);
+      notifyId(nextId);
+    },
+    clearHoveredIdIfMatch: (id) => {
+      if (currentId !== id) return;
+      currentId = null;
+      notifyId(id);
+    },
+    markScrolling: () => {
+      isScrolling = true;
+      if (currentId !== null) {
+        const prevId = currentId;
+        currentId = null;
+        notifyId(prevId);
+      }
+      if (scrollTimer) clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        isScrolling = false;
+        scrollTimer = null;
+      }, 120);
+    },
+    subscribeForId: (id, callback) => {
+      if (!id) return NOOP_UNSUBSCRIBE;
+      let set = listenersById.get(id);
+      if (!set) {
+        set = new Set();
+        listenersById.set(id, set);
+      }
+      set.add(callback);
+      return () => {
+        const s = listenersById.get(id);
+        if (s) {
+          s.delete(callback);
+          if (s.size === 0) listenersById.delete(id);
+        }
+      };
+    }
+  };
+}
+
+export const useIsEmpHovered = (empId) => {
+  const app = useContext(AppContext);
+  const hoverStore = app?.hoverStore;
+  const subscribe = useCallback(
+    (cb) => (empId && hoverStore ? hoverStore.subscribeForId(empId, cb) : NOOP_UNSUBSCRIBE),
+    [hoverStore, empId]
+  );
+  const getSnapshot = useCallback(
+    () => !!(empId && hoverStore && hoverStore.getHoveredId() === empId),
+    [hoverStore, empId]
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+};
+
 export function AppProvider({ children }) {
   const initialState = useMemo(() => { 
     try { 
@@ -46,7 +124,7 @@ export function AppProvider({ children }) {
   const history = useAppHistory(initialState);
   
   const [zoom, setZoom] = useState(1);
-  const [hoveredEmpId, setHoveredEmpId] = useState(null); 
+  const hoverStore = useMemo(() => createHoverStore(), []);
   const [lastAssignedEmpId, setLastAssignedEmpId] = useState(null);
   const [collapsedDepts, setCollapsedDepts] = useState({});
   const [filterLevel, setFilterLevel] = useState(0);
@@ -429,10 +507,21 @@ export function AppProvider({ children }) {
     setCurrentFileName: history.setCurrentFileName
   });
 
-  const value = { 
+  const notesMap = useMemo(() => {
+    const m = new Map();
+    (history.notes || []).forEach(n => {
+      if (n && n.targetId) m.set(n.targetId, n);
+    });
+    return m;
+  }, [history.notes]);
+
+  const cancelSelection = useCallback(() => history.setSelectedEmp(null), [history]);
+
+  const value = useMemo(() => ({ 
     ...history,
+    notesMap,
     deptMap, nextMap, currMap,
-    zoom, setZoom, hoveredEmpId, setHoveredEmpId, lastAssignedEmpId, collapsedDepts, toggleDept,
+    zoom, setZoom, hoverStore, setHoveredEmpId: hoverStore.setHoveredId, lastAssignedEmpId, collapsedDepts, toggleDept,
     filterLevel, setFilterLevel, modals, openModal, closeModal,
     contextMenu, showContextMenu, closeContextMenu,
     isPickingMode: !!history.selectedEmp, 
@@ -440,7 +529,7 @@ export function AppProvider({ children }) {
     canRedo: history.future.length > 0, 
     expandAll, collapseAll, loadJSON, handleRollOver, handleCellClick, handleAssign,
     updatePlanName,
-    cancelSelection: () => history.setSelectedEmp(null), 
+    cancelSelection, 
     mutations,
     exportToJSON: exports.exportToJSON,
     loadFromData,
@@ -448,7 +537,16 @@ export function AppProvider({ children }) {
     exportToExcel: exports.exportToExcel,
     exportUnifiedExcelBtn: exports.exportUnifiedExcelBtn,
     exportModalExcelBtn: exports.exportModalExcelBtn
-  };
+  }), [
+    history, notesMap, deptMap, nextMap, currMap,
+    zoom, hoverStore, lastAssignedEmpId, collapsedDepts, toggleDept,
+    filterLevel, modals, openModal, closeModal,
+    contextMenu, showContextMenu, closeContextMenu,
+    expandAll, collapseAll, loadJSON, handleRollOver, handleCellClick, handleAssign,
+    updatePlanName, cancelSelection, mutations,
+    exports.exportToJSON, loadFromData, exports.exportToHTML, exports.exportToExcel,
+    exports.exportUnifiedExcelBtn, exports.exportModalExcelBtn
+  ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

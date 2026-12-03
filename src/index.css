@@ -128,3 +128,55 @@
   }
 }
 
+/* メイン画面セル列幅（@containerを使わず親クラスで軽量に切替） */
+.emp-col-title {
+  width: 3.5rem;
+}
+.emp-col-name {
+  flex: 1 1 0%;
+  min-width: 5.25rem;
+}
+.emp-col-grade {
+  width: 5rem;
+}
+.emp-col-years {
+  width: 5rem;
+}
+.emp-col-note {
+  width: 6rem;
+}
+
+.emp-table-w-1150 .emp-col-title {
+  width: 4.75rem;
+}
+.emp-table-w-1150 .emp-col-name {
+  max-width: 8.5rem;
+}
+.emp-table-w-1150 .emp-col-grade {
+  width: 7.25rem;
+}
+.emp-table-w-1150 .emp-col-years {
+  flex: 1 1 0%;
+  min-width: 5.5rem;
+}
+.emp-table-w-1150 .emp-col-note {
+  flex: 1.3 1 0%;
+  min-width: 6.5rem;
+}
+
+.emp-table-w-1350 .emp-col-title {
+  width: 5.5rem;
+}
+.emp-table-w-1350 .emp-col-grade {
+  width: 8.25rem;
+}
+
+.emp-table-w-1400 .emp-col-name {
+  max-width: 9.5rem;
+}
+
+.emp-table-w-1600 .emp-col-name {
+  max-width: 11rem;
+}
+
+

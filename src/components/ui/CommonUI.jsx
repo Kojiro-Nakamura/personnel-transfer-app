@@ -12,8 +12,8 @@ import { INITIAL_DEPARTMENTS, INITIAL_EMPLOYEES } from '../../constants/initialD
 
 
 export const CommentButton = ({ targetId, theme = 'light', tooltipPos = 'right', hoverClass = 'group-hover/row:opacity-100', isHovered = false }) => {
-  const { notes, openModal } = useApp();
-  const note = notes.find(n => n.targetId === targetId);
+  const { notes, notesMap, openModal } = useApp();
+  const note = notesMap ? notesMap.get(targetId) : notes.find(n => n.targetId === targetId);
   const hasNote = !!(note && note.text);
 
   const btnClass = theme === 'dark' 

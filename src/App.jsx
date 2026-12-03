@@ -36,11 +36,37 @@ export const AppContent = () => {
     undo, redo, canUndo, canRedo, handleRollOver, activePlanId, plans, openModal, mutations, modals, closeModal, 
     targetYear, setTargetYear, switchPlan, duplicatePlan, deletePlan, updatePlanName, expandAll, collapseAll, 
     exportToJSON, exportToHTML, exportToExcel, exportUnifiedExcelBtn, exportModalExcelBtn, loadJSON, loadFromData, handleCellClick, handleAssign, notes,
-    contextMenu, closeContextMenu 
+    contextMenu, closeContextMenu, hoverStore
   } = app;
   
   const partialImportInputRef = useRef(null);
   const simWindowRef = useRef(null);
+  const tableContainerRef = useRef(null);
+  const [tableWidthTier, setTableWidthTier] = useState(0);
+
+  useEffect(() => {
+    const el = tableContainerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updateTier = (w) => {
+      const nextTier = w >= 1600 ? 4 : w >= 1400 ? 3 : w >= 1350 ? 2 : w >= 1150 ? 1 : 0;
+      setTableWidthTier(prev => (prev === nextTier ? prev : nextTier));
+    };
+    updateTier(el.clientWidth);
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        updateTier(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const tableWidthClasses = cx(
+    tableWidthTier >= 1 && "emp-table-w-1150",
+    tableWidthTier >= 2 && "emp-table-w-1350",
+    tableWidthTier >= 3 && "emp-table-w-1400",
+    tableWidthTier >= 4 && "emp-table-w-1600"
+  );
 
   const handleOpenRecruitmentSim = useCallback(() => {
     if (modals.recruitmentSim?.isOpen && simWindowRef.current && !simWindowRef.current.closed) {
@@ -308,8 +334,8 @@ export const AppContent = () => {
       <div id="app-main" className="flex-1 overflow-hidden relative w-full">
         <main className="absolute top-0 left-0 p-2 flex" style={{ transform: actZoom !== 1 ? `scale(${actZoom})` : 'none', transformOrigin: 'top left', width: `${100/actZoom}%`, height: `${100/actZoom}%` }}>
           <div className="flex flex-col md:flex-row gap-2 w-full h-full">
-            <div className="flex-1 w-full bg-white rounded shadow-sm border border-slate-400 flex flex-col h-full overflow-hidden @container">
-            <div className={cx("overflow-y-auto flex-1 transition-[padding]", selectedEmp ? "pb-36" : "pb-4")}>
+            <div ref={tableContainerRef} className={cx("flex-1 w-full bg-white rounded shadow-sm border border-slate-400 flex flex-col h-full overflow-hidden", tableWidthClasses)}>
+            <div onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 bg-white", selectedEmp ? "pb-36" : "pb-4")}>
               <div className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs sticky top-0 z-30 shrink-0 shadow-sm">
                 <div className="w-[140px] p-2 border-r flex items-center justify-center text-slate-600">配置先</div>
                 <div className="flex-1 p-2 text-center border-r bg-slate-200/50 flex flex-col justify-center">

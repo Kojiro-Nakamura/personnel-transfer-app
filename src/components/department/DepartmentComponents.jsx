@@ -43,7 +43,7 @@ export const AddSlotRow = ({ label, indentClass, onClickNext, anchorId }) => {
 
 export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown }) => {
   const { deptMap, filterLevel, collapsedDepts, toggleDept, openModal, mutations, handleCellClick, showContextMenu } = useApp();
-  const isCollapsed = !!collapsedDepts[dept.id]; console.log('DEPT RENDER:', dept.name, dept.nextName); 
+  const isCollapsed = !!collapsedDepts[dept.id];
   const dm = deptMap[dept.id];
   
   if (filterLevel > 0 && !isDeptVisible(dept, dm, filterLevel)) {
@@ -158,7 +158,7 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown }) => {
       </div>
       
       {!isCollapsed && (
-        <div className="animate-in">
+        <React.Fragment>
           {/* ポスト一覧 */}
           {dept.posts.map((post, pIdx) => {
             const currentArr = dm.posts[post.id].current;
@@ -203,7 +203,6 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown }) => {
           {/* グループ一覧 */}
           {dept.groups.map((grp, gIdx) => {
             const groupData = dm.groups[grp.id];
-            console.log('isGroupVisible:', grp.name, filterLevel, isGroupVisible(grp, groupData, filterLevel), groupData);
             if (filterLevel > 0 && !isGroupVisible(grp, groupData, filterLevel)) {
               return null;
             }
@@ -398,7 +397,7 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown }) => {
             anchorId={`addSlot-${dept.id}-direct`} 
             onClickNext={() => handleCellClick(null, false, dept.id, null, null, null)} 
           />
-        </div>
+        </React.Fragment>
       )}
     </div>
   );

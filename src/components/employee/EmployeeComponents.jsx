@@ -5,7 +5,7 @@ import {
   FolderOpen, Download, ChevronsRight, Copy, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ArrowRight, ChevronDown, ChevronRight, ChevronUp,
   ChevronsUp, ChevronsDown, Filter, Table, List, FileText, DownloadCloud, MessageSquare, MessageSquareText, Wand2
 } from 'lucide-react';
-import { useApp, AppProvider } from '../../contexts/AppContext.jsx';
+import { useApp, AppProvider, useIsEmpHovered } from '../../contexts/AppContext.jsx';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { cx, getGradeLevel, isPromotedGrade, getPromotedBgClass, getPromotedBorderClass, getPromotedBgColorCode, getRemarkBgClass, isTempRemark, calculateAge, parseJapaneseDate, parseCSVRow, getPairs, getCounts, formatCountText, generateGradeSummary, filterDirects, calcNextSkills, recalcNextYearsAndSkills, calcOrder, clearPlacement, createMoveProps, downloadFile, traverseOrgTree, getPlacementName, getEraFormattedYear, calculateServiceYears, getEraSuffix, parsePromoDate, formatServiceYearsText } from '../../utils/helpers.js';
 import { GRADE_OPTIONS, STORAGE_KEY, GRADE_LEVELS } from '../../constants/config.js';
@@ -15,7 +15,8 @@ import { autoFixEmployees } from '../../utils/validation.js';
 import { CommentButton, FormInput, FormInputWithList, FormSelect, PlacementSelector } from '../ui/CommonUI.jsx';
 import { RemarkInput } from '../ui/RemarkInput.jsx';
 export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps, isConflict, hasPeer, isIncreased }) => {
-  const { filterLevel, isPickingMode, targetYear, openModal, mutations, hoveredEmpId, setHoveredEmpId, lastAssignedEmpId, selectedEmp, showContextMenu } = useApp();
+  const { filterLevel, isPickingMode, targetYear, openModal, mutations, hoverStore, lastAssignedEmpId, selectedEmp, showContextMenu } = useApp();
+  const isHovered = useIsEmpHovered(emp?.id);
   const isSelected = !!(selectedEmp && emp && selectedEmp.id === emp.id);
   const isJustPlaced = !!(isNext && emp && lastAssignedEmpId === emp.id);
   
@@ -28,7 +29,7 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
       <div 
         onClick={isNext ? onClick : undefined} 
         className={cx(
-          "flex-1 flex items-center justify-center px-2 py-0 font-bold text-[11px] transition-all duration-150 border-dashed overflow-hidden relative",
+          "flex-1 flex items-center justify-center px-2 py-0 font-bold text-[11px] transition-colors duration-100 border-dashed overflow-hidden relative",
           (isPost && filterLevel === 0) && !isNext ? "border-r border-sky-400" : "border-r",
           emptyBgClass,
           isNext ? "cursor-pointer" : "",
@@ -80,11 +81,11 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
   const promoBg = isPromoted ? getPromotedBgClass(emp.nextGrade) : "";
 
   const cellClasses = cx(
-    "flex-1 flex items-center px-2 py-1 gap-2 relative group/emp cursor-pointer transition-[background-color,box-shadow] duration-150 ease-out",
+    "flex-1 flex items-center px-2 py-1 gap-2 relative group/emp cursor-pointer",
     borderClass,
     isSelected ? "ring-2 ring-inset ring-[#0F828C] bg-[#0F828C]/10 z-10" : 
     isPickingMode && isNext ? "hover:ring-2 hover:ring-inset hover:ring-amber-500 bg-amber-50 z-10" : 
-    emp.id === hoveredEmpId ? "bg-yellow-200 z-20 shadow-md" : 
+    isHovered ? "bg-yellow-200 z-20 shadow-md" : 
     bgClass,
     isJustPlaced && "animate-slot-placed",
     isNext && isIncreased && "border-b-[3px] !border-b-blue-600"
@@ -98,31 +99,32 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
           showContextMenu(e, 'employee', { emp, isNext, moveProps });
         }
       }}
-      onMouseEnter={() => setHoveredEmpId(emp.id)} 
-      onMouseLeave={() => setHoveredEmpId(null)} 
+      onMouseEnter={() => hoverStore?.setHoveredId(emp.id)} 
+      onMouseMove={() => { if (!isHovered) hoverStore?.setHoveredId(emp.id); }}
+      onMouseLeave={() => hoverStore?.clearHoveredIdIfMatch(emp.id)} 
       className={cellClasses} 
       title={isPickingMode && isNext ? "選択中の職員をここに配置します" : ""}
     >
-      <div className={cx("w-14 @[1150px]:w-[4.75rem] @[1350px]:w-[5.5rem] shrink-0 truncate text-[11px] font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : "")} title={isNext ? emp.nextTitle : emp.currentTitle}>
+      <div className={cx("emp-col-title shrink-0 truncate text-[11px] font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : "")} title={isNext ? emp.nextTitle : emp.currentTitle}>
         {isNext ? emp.nextTitle : emp.currentTitle}
       </div>
       
-      <div className={cx("flex-1 flex items-center gap-1 min-w-[5.25rem] @[1150px]:max-w-[8.5rem] @[1400px]:max-w-[9.5rem] @[1600px]:max-w-[11rem] text-[14px] font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : (isTemp ? "bg-slate-300 px-1.5 -my-1 py-1 self-stretch" : ""))} title={emp.name}>
+      <div className={cx("emp-col-name flex items-center gap-1 text-[14px] font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : (isTemp ? "bg-slate-300 px-1.5 -my-1 py-1 self-stretch" : ""))} title={emp.name}>
         {isConflict && <AlertCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" title="この枠に定員を超えて配置されています" />}
         <span className="truncate">{emp.name}</span>
       </div>
       
-      <div className={cx("w-20 @[1150px]:w-[7.25rem] @[1350px]:w-[8.25rem] shrink-0 truncate text-[11px] text-center font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : "")} title={isNext ? emp.nextGrade : emp.currentGrade}>
+      <div className={cx("emp-col-grade shrink-0 truncate text-[11px] text-center font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : "")} title={isNext ? emp.nextGrade : emp.currentGrade}>
         {isNext ? emp.nextGrade : emp.currentGrade}
       </div>
       
       <div className={cx("w-10 text-[12px] text-right shrink-0 font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : "")} title={`${age}歳`}>{age !== '' ? `${age}歳` : ''}</div>
       
-      <div className={cx("w-20 @[1150px]:flex-1 @[1150px]:min-w-[5.5rem] text-[12px] text-right font-bold truncate shrink-0 text-black", ys >= 3 ? "bg-rose-300 px-1 rounded" : "")} title={yd}>
+      <div className={cx("emp-col-years text-[12px] text-right font-bold truncate shrink-0 text-black", ys >= 3 ? "bg-rose-300 px-1 rounded" : "")} title={yd}>
         {yd}
       </div>
       
-      <div className={cx("w-24 @[1150px]:flex-[1.3] @[1150px]:min-w-[6.5rem] text-[11px] text-black font-bold text-left shrink-0 ml-1 relative group/note flex items-center", isTemp && "bg-slate-300 px-1.5 -my-1 py-1 self-stretch")}>
+      <div className={cx("emp-col-note text-[11px] text-black font-bold text-left shrink-0 ml-1 relative group/note flex items-center", isTemp && "bg-slate-300 px-1.5 -my-1 py-1 self-stretch")}>
         <span className={cx("truncate max-w-full inline-block", (!isTemp && remarkBg) ? `${remarkBg} px-1 rounded` : "w-full block")}>{noteText}</span>
         {noteText && (
           <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-max max-w-[200px] bg-slate-800 text-white text-[11px] p-2 rounded shadow-lg opacity-0 group-hover/note:opacity-100 pointer-events-none transition-opacity z-[100] whitespace-pre-wrap break-words">
@@ -133,7 +135,7 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
       </div>
       
       {!isPickingMode && (
-        <div className={cx("absolute top-1/2 -translate-y-1/2 right-1 flex gap-0.5 z-30 bg-slate-400/60 p-1 rounded-lg transition-opacity", emp.id === hoveredEmpId ? "opacity-100" : "opacity-0 pointer-events-none")}>
+        <div className={cx("absolute top-1/2 -translate-y-1/2 right-1 flex gap-0.5 z-30 bg-slate-400/60 p-1 rounded-lg transition-opacity", isHovered ? "opacity-100" : "opacity-0 pointer-events-none")}>
           {moveProps && (moveProps.onMoveUp || moveProps.onMoveDown) && (
             <>
               <button 
