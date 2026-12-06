@@ -41,7 +41,7 @@ export const AddSlotRow = ({ label, indentClass, onClickNext, anchorId }) => {
   );
 };
 
-export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown }) => {
+export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = false }) => {
   const { deptMap, filterLevel, collapsedDepts, toggleDept, openModal, mutations, handleCellClick, showContextMenu } = useApp();
   const isCollapsed = !!collapsedDepts[dept.id];
   const dm = deptMap[dept.id];
@@ -71,13 +71,16 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown }) => {
   const nCounts = getCounts(deptNextEmps, true);
 
   return (
-    <div className="border-b-4 border-white relative">
+    <div data-dept-id={dept.id} className="border-b-4 border-white relative">
 
       <div 
         onContextMenu={(e) => {
           showContextMenu(e, 'department', { dept, onMoveUp, onMoveDown });
         }}
-        className="bg-[#5f8cc5] text-white border-b-2 border-white px-2 py-1 flex justify-between items-center relative z-10 group/dept"
+        className={cx(
+          "bg-[#5f8cc5] text-white border-b-2 border-white px-2 py-1 flex justify-between items-center relative z-10 group/dept",
+          isHighlighted && "animate-dept-jump"
+        )}
       >
         <div className="flex items-center gap-2">
           <div 

@@ -181,6 +181,10 @@ export function AppProvider({ children }) {
     history.setPlans(prev => prev.map(plan => plan.id === id ? { ...plan, name } : plan));
   }, [history]);
 
+  const expandDept = useCallback((id) => {
+    setCollapsedDepts(prev => (prev[id] ? { ...prev, [id]: false } : prev));
+  }, []);
+
   const expandAll = useCallback(() => setCollapsedDepts({}), []);
   
   const collapseAll = useCallback(() => {
@@ -521,7 +525,7 @@ export function AppProvider({ children }) {
     ...history,
     notesMap,
     deptMap, nextMap, currMap,
-    zoom, setZoom, hoverStore, setHoveredEmpId: hoverStore.setHoveredId, lastAssignedEmpId, collapsedDepts, toggleDept,
+    zoom, setZoom, hoverStore, setHoveredEmpId: hoverStore.setHoveredId, lastAssignedEmpId, collapsedDepts, toggleDept, expandDept,
     filterLevel, setFilterLevel, modals, openModal, closeModal,
     contextMenu, showContextMenu, closeContextMenu,
     isPickingMode: !!history.selectedEmp, 
@@ -539,7 +543,7 @@ export function AppProvider({ children }) {
     exportModalExcelBtn: exports.exportModalExcelBtn
   }), [
     history, notesMap, deptMap, nextMap, currMap,
-    zoom, hoverStore, lastAssignedEmpId, collapsedDepts, toggleDept,
+    zoom, hoverStore, lastAssignedEmpId, collapsedDepts, toggleDept, expandDept,
     filterLevel, modals, openModal, closeModal,
     contextMenu, showContextMenu, closeContextMenu,
     expandAll, collapseAll, loadJSON, handleRollOver, handleCellClick, handleAssign,

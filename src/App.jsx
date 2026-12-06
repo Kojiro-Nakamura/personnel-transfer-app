@@ -20,6 +20,7 @@ import { CommentButton, FormInput, FormInputWithList, FormSelect, PlacementSelec
 import { EmployeeCell, EmployeeRow, EmployeeFormSection, EmployeeModal } from './components/employee/EmployeeComponents.jsx';
 import { AddSlotRow, DepartmentBlock } from './components/department/DepartmentComponents.jsx';
 import { SidebarCard, AppSidebar } from './components/layout/AppSidebar.jsx';
+import { DepartmentJumpMenu } from './components/layout/DepartmentJumpMenu.jsx';
 import { NoteEditModal, EmployeeSelectModal, FileSaveModal, FileOpenModal, NameEditModal, DeleteConfirmModal, TitleChangeConfirmModal, BulkEditModal } from './components/modals/Modals.jsx';
 import { ValidationModal } from './components/modals/ValidationModal.jsx';
 import { PartialImportConfirmModal } from './components/modals/PartialImportConfirmModal.jsx';
@@ -32,9 +33,9 @@ import { DuplicateTabBlocker } from './components/common/DuplicateTabBlocker.jsx
 export const AppContent = () => {
   const app = useApp();
   const { 
-    zoom, departments, selectedEmp, employees, currentFileName, cancelSelection, setZoom, filterLevel, setFilterLevel, 
+    zoom, departments, deptMap, selectedEmp, isPickingMode, employees, currentFileName, cancelSelection, setZoom, filterLevel, setFilterLevel, 
     undo, redo, canUndo, canRedo, handleRollOver, activePlanId, plans, openModal, mutations, modals, closeModal, 
-    targetYear, setTargetYear, switchPlan, duplicatePlan, deletePlan, updatePlanName, expandAll, collapseAll, 
+    targetYear, setTargetYear, switchPlan, duplicatePlan, deletePlan, updatePlanName, collapsedDepts, expandDept, expandAll, collapseAll, 
     exportToJSON, exportToHTML, exportToExcel, exportUnifiedExcelBtn, exportModalExcelBtn, loadJSON, loadFromData, handleCellClick, handleAssign, notes,
     contextMenu, closeContextMenu, hoverStore
   } = app;
@@ -42,7 +43,11 @@ export const AppContent = () => {
   const partialImportInputRef = useRef(null);
   const simWindowRef = useRef(null);
   const tableContainerRef = useRef(null);
+  const tableScrollRef = useRef(null);
+  const tableStickyHeaderRef = useRef(null);
+  const highlightTimerRef = useRef(null);
   const [tableWidthTier, setTableWidthTier] = useState(0);
+  const [highlightedDeptId, setHighlightedDeptId] = useState(null);
 
   useEffect(() => {
     const el = tableContainerRef.current;
@@ -211,6 +216,64 @@ export const AppContent = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedEmp, cancelSelection]);
 
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleJumpToDept = useCallback((deptId) => {
+    const scrollEl = tableScrollRef.current;
+    if (!scrollEl) return;
+
+    if (deptId === '__TOP__') {
+      scrollEl.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const wasCollapsed = !!collapsedDepts[deptId];
+    if (wasCollapsed) {
+      expandDept(deptId);
+    }
+
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+    setHighlightedDeptId(null);
+    requestAnimationFrame(() => {
+      setHighlightedDeptId(deptId);
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedDeptId(prev => (prev === deptId ? null : prev));
+        highlightTimerRef.current = null;
+      }, 1250);
+    });
+
+    const scrollToTarget = () => {
+      const el = tableScrollRef.current;
+      if (!el) return;
+      const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+        ? CSS.escape(deptId)
+        : String(deptId).replace(/["\\]/g, '\\$&');
+      const targetEl = el.querySelector(`[data-dept-id="${escapedId}"]`);
+      if (!targetEl) return;
+
+      const stickyH = tableStickyHeaderRef.current?.offsetHeight || 0;
+      const rawTop = targetEl.offsetParent === el
+        ? targetEl.offsetTop
+        : el.scrollTop + (targetEl.getBoundingClientRect().top - el.getBoundingClientRect().top) / actZoom;
+      el.scrollTo({ top: Math.max(0, rawTop - stickyH), behavior: 'smooth' });
+    };
+
+    if (wasCollapsed) {
+      requestAnimationFrame(() => requestAnimationFrame(scrollToTarget));
+    } else {
+      scrollToTarget();
+    }
+  }, [collapsedDepts, expandDept, actZoom]);
+
   const baseFileName = useMemo(() => { 
     const d = new Date(); 
     return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${getEraFormattedYear(targetYear)}人事異動案_ver1`; 
@@ -237,7 +300,7 @@ export const AppContent = () => {
       )}
 
       {/* 画面上部ヘッダー（操作パネル） */}
-      <header id="app-header" className="bg-[#3972ac] text-white shadow-md z-20 sticky top-0 border-b border-[#2d5f91]">
+      <header id="app-header" className="bg-[#3972ac] text-white shadow-md z-40 sticky top-0 border-b border-[#2d5f91]">
         <div className="flex justify-between items-center p-2 border-b border-[#4d86c2]">
           <div className="flex items-center gap-3">
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Logo" className="w-7 h-7 rounded shadow-sm" />
@@ -279,8 +342,8 @@ export const AppContent = () => {
             <button onClick={() => partialImportInputRef.current?.click()} className="bg-orange-500/30 hover:bg-orange-500/50 border border-orange-300 text-orange-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm" title="他のJSONファイルから「特記事項」「配属希望」「特殊事情」の3項目のみを読み込んで上書きします（氏名・職員番号で突合）"><Download className="w-4 h-4 mr-1" />一部インポート</button>
           </div>
         </div>
-        <div className="flex justify-between items-center bg-[#3972ac] px-2 pt-2 border-b border-[#2d5f91]">
-          <div className="flex gap-1 overflow-x-auto items-center">
+        <div className="flex justify-between items-center gap-2 bg-[#3972ac] px-2 pt-2 border-b border-[#2d5f91]">
+          <div className="flex gap-1 overflow-x-auto items-center min-w-0">
             {plans.map(p => (
               <div key={p.id} onClick={() => switchPlan(p.id)} className={cx("group relative flex items-center gap-1.5 px-4 py-2 rounded-t-lg text-sm font-bold cursor-pointer transition-colors max-w-[200px]", p.id === activePlanId ? "bg-slate-200 text-[#3972ac] shadow-sm z-10" : "bg-transparent text-white/70 hover:bg-white/10")} title="この案を表示する">
                 <span className="truncate flex-1" title={p.name}>{p.name}</span>
@@ -292,10 +355,19 @@ export const AppContent = () => {
                 )}
               </div>
             ))}
-            <button onClick={duplicatePlan} className="flex items-center gap-1 px-4 py-2 text-white/80 hover:text-white text-sm font-bold transition-colors" title="現在の案を複製して別案を作成する"><Copy className="w-4 h-4" /> 複製</button>
-            {currentFileName && <div className="flex items-center ml-2 px-3 py-1 bg-white/20 text-white shadow-sm rounded-full text-[11px] select-none"><FileText className="w-3 h-3 mr-1" />{currentFileName}</div>}
+            <button onClick={duplicatePlan} className="flex items-center gap-1 px-4 py-2 text-white/80 hover:text-white text-sm font-bold transition-colors shrink-0" title="現在の案を複製して別案を作成する"><Copy className="w-4 h-4" /> 複製</button>
+            {currentFileName && <div className="flex items-center ml-2 px-3 py-1 bg-white/20 text-white shadow-sm rounded-full text-[11px] select-none shrink-0"><FileText className="w-3 h-3 mr-1" />{currentFileName}</div>}
           </div>
-          <div className="flex gap-2 pb-1.5 items-center">
+          <div className="flex gap-2 pb-1.5 items-center shrink-0">
+            <DepartmentJumpMenu
+              departments={departments}
+              deptMap={deptMap}
+              filterLevel={filterLevel}
+              filterName={filterName}
+              collapsedDepts={collapsedDepts}
+              isPickingMode={isPickingMode}
+              onSelectDept={handleJumpToDept}
+            />
             <div className="flex gap-0.5 items-center mr-1">
               <button onClick={expandAll} className="p-1.5 bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all rounded" title="すべての部署を展開する"><ChevronsDown className="w-4 h-4"/></button>
               <button onClick={collapseAll} className="p-1.5 bg-white/10 hover:bg-white/20 text-white active:scale-95 transition-all rounded" title="すべての部署を折りたたむ"><ChevronsUp className="w-4 h-4"/></button>
@@ -335,8 +407,8 @@ export const AppContent = () => {
         <main className="absolute top-0 left-0 p-2 flex" style={{ transform: actZoom !== 1 ? `scale(${actZoom})` : 'none', transformOrigin: 'top left', width: `${100/actZoom}%`, height: `${100/actZoom}%` }}>
           <div className="flex flex-col md:flex-row gap-2 w-full h-full">
             <div ref={tableContainerRef} className={cx("flex-1 w-full bg-white rounded shadow-sm border border-slate-400 flex flex-col h-full overflow-hidden", tableWidthClasses)}>
-            <div onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 bg-white", selectedEmp ? "pb-36" : "pb-4")}>
-              <div className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs sticky top-0 z-30 shrink-0 shadow-sm">
+            <div ref={tableScrollRef} onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 bg-white relative", selectedEmp ? "pb-36" : "pb-4")}>
+              <div ref={tableStickyHeaderRef} className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs sticky top-0 z-30 shrink-0 shadow-sm">
                 <div className="w-[140px] p-2 border-r flex items-center justify-center text-slate-600">配置先</div>
                 <div className="flex-1 p-2 text-center border-r bg-slate-200/50 flex flex-col justify-center">
                   <div>今年度（現行）{getEraFormattedYear(targetYear - 1)}</div>
@@ -351,6 +423,7 @@ export const AppContent = () => {
               {regDepts.map((d, i) => (
                 <DepartmentBlock 
                   key={d.id} dept={d} 
+                  isHighlighted={highlightedDeptId === d.id}
                   onMoveUp={i > 0 ? () => mutations.moveDepartment(d.id, 'up') : undefined} 
                   onMoveDown={i < regDepts.length - 1 ? () => mutations.moveDepartment(d.id, 'down') : undefined} 
                 />
