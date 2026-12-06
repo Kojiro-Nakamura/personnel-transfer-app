@@ -518,7 +518,11 @@ export const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, data }) => {
         </div>
         <p className="text-slate-700 text-sm mb-6">
           「<span className="font-bold">{data.title}</span>」を削除しますか？<br/>
-          {data.type !== 'emp' && <span className="text-xs text-rose-600">※配置職員は「未配置」に戻ります。</span>}
+          {data.type === 'plan' ? (
+            <span className="text-xs text-rose-600">※この案のデータは完全に削除され、「元に戻す」で復元できません。</span>
+          ) : (
+            data.type !== 'emp' && <span className="text-xs text-rose-600">※配置職員は「未配置」に戻ります。</span>
+          )}
         </p>
         <div className="flex justify-end gap-3">
           <button 

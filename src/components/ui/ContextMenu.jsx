@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useLayoutEffect } from 'react';
 import { 
   Edit2, Trash2, ArrowUp, ArrowDown, UserMinus, UserCheck, 
   UserPlus, FolderPlus, Layers, Building2, Award, Users, 
-  ChevronDown, X, CornerDownRight 
+  ChevronDown, X, CornerDownRight, ArrowLeftRight, Repeat 
 } from 'lucide-react';
 import { cx } from '../../utils/helpers.js';
 
@@ -20,7 +20,7 @@ export const ContextMenu = ({ contextMenu, onClose, useAppHook }) => {
   if (!contextMenu) return null;
 
   const { x, y, type, data } = contextMenu;
-  const { openModal, mutations, toggleDept, handleCellClick, selectedEmp, cancelSelection } = useAppHook;
+  const { openModal, mutations, toggleDept, handleCellClick, selectedEmp, cancelSelection, employees, handleSwap, handleChainPush } = useAppHook;
 
   const MenuItem = ({ icon: Icon, label, onClick, disabled = false, danger = false, hint }) => (
     <button
@@ -77,13 +77,17 @@ export const ContextMenu = ({ contextMenu, onClose, useAppHook }) => {
       <div
         ref={menuRef}
         style={{ top: `${y}px`, left: `${x}px` }}
-        className="fixed z-[9999] min-w-[210px] max-w-[280px] bg-white border border-slate-200/90 shadow-2xl rounded-xl p-1.5 text-slate-800 select-none animate-in fade-in duration-75"
+        className="fixed z-[9999] min-w-[210px] max-w-[300px] bg-white border border-slate-200/90 shadow-2xl rounded-xl p-1.5 text-slate-800 select-none animate-in fade-in duration-75"
         onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.preventDefault()}
       >
       {type === 'employee' && (() => {
-        const { emp, isNext, moveProps } = data;
+        const { emp, isNext, moveProps, placement } = data;
         const isPickingThis = selectedEmp && selectedEmp.id === emp.id;
+        const pickedEmp = (selectedEmp && emp && selectedEmp.id !== emp.id && isNext)
+          ? (employees || []).find(e => e.id === selectedEmp.id)
+          : null;
+        const canChainPush = !!(pickedEmp && placement?.dId && placement.dId !== 'unassigned' && placement.dId !== 'retired');
         const canUnassign = emp && (isNext || emp.departmentId !== 'unassigned');
         const unassignLabel = emp.departmentId === 'retired' 
           ? '退職を取り消して未配置に戻す' 
@@ -96,6 +100,23 @@ export const ContextMenu = ({ contextMenu, onClose, useAppHook }) => {
               title={emp.name} 
               badge={isNext ? (emp.nextTitle || '来年度') : (emp.currentTitle || '今年度')} 
             />
+            {pickedEmp && (
+              <>
+                <MenuItem
+                  icon={ArrowLeftRight}
+                  label={`「${pickedEmp.name}」と入れ替え（スワップ）`}
+                  onClick={() => handleSwap?.(selectedEmp.id, emp.id)}
+                />
+                {canChainPush && (
+                  <MenuItem
+                    icon={Repeat}
+                    label={`「${pickedEmp.name}」を配置してこの人を掴む（玉突き）`}
+                    onClick={() => handleChainPush?.(selectedEmp.id, emp.id, placement)}
+                  />
+                )}
+                <Separator />
+              </>
+            )}
             <MenuItem
               icon={Edit2}
               label="職員情報を編集"
@@ -153,7 +174,7 @@ export const ContextMenu = ({ contextMenu, onClose, useAppHook }) => {
       })()}
 
       {type === 'post' && (() => {
-        const { deptId, postId, postName, onTitleEdit, onTitleDelete, onMoveUp, onMoveDown, groupId } = data;
+        const { deptId, postId, postName, onTitleEdit, onTitleDelete, onMoveUp, onMoveDown, groupId, groupPostId } = data;
         return (
           <>
             <Header 
@@ -171,7 +192,11 @@ export const ContextMenu = ({ contextMenu, onClose, useAppHook }) => {
             <MenuItem
               icon={UserPlus}
               label="職員をここに配置"
-              onClick={() => handleCellClick(null, false, deptId, postId, groupId, null)}
+              disabled={!deptId}
+              onClick={() => {
+                if (!deptId) return;
+                handleCellClick(null, false, deptId, postId ?? null, groupId ?? null, groupPostId ?? null);
+              }}
             />
 
             <Separator />

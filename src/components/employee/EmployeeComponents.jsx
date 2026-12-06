@@ -12,13 +12,13 @@ import { GRADE_OPTIONS, STORAGE_KEY, GRADE_LEVELS } from '../../constants/config
 import { INITIAL_DEPARTMENTS, INITIAL_EMPLOYEES } from '../../constants/initialData.js';
 import { autoFixEmployees } from '../../utils/validation.js';
 
-import { CommentButton, FormInput, FormInputWithList, FormSelect, PlacementSelector } from '../ui/CommonUI.jsx';
+import { CommentButton, EmployeeInfoBadge, FormInput, FormInputWithList, FormSelect, PlacementSelector } from '../ui/CommonUI.jsx';
 import { RemarkInput } from '../ui/RemarkInput.jsx';
-export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps, isConflict, hasPeer, isIncreased }) => {
-  const { filterLevel, isPickingMode, targetYear, openModal, mutations, hoverStore, lastAssignedEmpId, selectedEmp, showContextMenu } = useApp();
+export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps, isConflict, hasPeer, isIncreased, placement }) => {
+  const { filterLevel, isPickingMode, pickingActionMode, targetYear, openModal, mutations, hoverStore, lastAssignedEmpIds, selectedEmp, showContextMenu } = useApp();
   const isHovered = useIsEmpHovered(emp?.id);
   const isSelected = !!(selectedEmp && emp && selectedEmp.id === emp.id);
-  const isJustPlaced = !!(isNext && emp && lastAssignedEmpId === emp.id);
+  const isJustPlaced = !!(isNext && emp && lastAssignedEmpIds?.includes(emp.id));
   
   if (isEmpty || !emp) {
     const emptyBgClass = isNext 
@@ -80,11 +80,27 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
   const isPromoted = isNext && emp && isPromotedGrade(emp.currentGrade, emp.nextGrade);
   const promoBg = isPromoted ? getPromotedBgClass(emp.nextGrade) : "";
 
+  const pickingCellClass = isPickingMode && isNext
+    ? pickingActionMode === 'swap'
+      ? "hover:ring-2 hover:ring-inset hover:ring-indigo-500 bg-indigo-50/70 z-10"
+      : pickingActionMode === 'chain'
+        ? "hover:ring-2 hover:ring-inset hover:ring-fuchsia-500 bg-fuchsia-50/70 z-10"
+        : "hover:ring-2 hover:ring-inset hover:ring-amber-500 bg-amber-50 z-10"
+    : "";
+
+  const cellTitle = isPickingMode && isNext
+    ? pickingActionMode === 'swap'
+      ? "クリックして選択中の職員と来年度の配置を入れ替えます"
+      : pickingActionMode === 'chain'
+        ? "クリックして選択中の職員をここに配置し、この職員を続けて選択します（玉突き）"
+        : "選択中の職員をここに配置します"
+    : "";
+
   const cellClasses = cx(
     "flex-1 flex items-center px-2 py-1 gap-2 relative group/emp cursor-pointer",
     borderClass,
     isSelected ? "ring-2 ring-inset ring-[#0F828C] bg-[#0F828C]/10 z-10" : 
-    isPickingMode && isNext ? "hover:ring-2 hover:ring-inset hover:ring-amber-500 bg-amber-50 z-10" : 
+    isPickingMode && isNext ? pickingCellClass : 
     isHovered ? "bg-yellow-200 z-20 shadow-md" : 
     bgClass,
     isJustPlaced && "animate-slot-placed",
@@ -96,14 +112,14 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
       onClick={onClick} 
       onContextMenu={(e) => {
         if (emp) {
-          showContextMenu(e, 'employee', { emp, isNext, moveProps });
+          showContextMenu(e, 'employee', { emp, isNext, moveProps, placement });
         }
       }}
       onMouseEnter={() => hoverStore?.setHoveredId(emp.id)} 
       onMouseMove={() => { if (!isHovered) hoverStore?.setHoveredId(emp.id); }}
       onMouseLeave={() => hoverStore?.clearHoveredIdIfMatch(emp.id)} 
       className={cellClasses} 
-      title={isPickingMode && isNext ? "選択中の職員をここに配置します" : ""}
+      title={cellTitle}
     >
       <div className={cx("emp-col-title shrink-0 truncate text-[11px] font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : "")} title={isNext ? emp.nextTitle : emp.currentTitle}>
         {isNext ? emp.nextTitle : emp.currentTitle}
@@ -112,6 +128,7 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
       <div className={cx("emp-col-name flex items-center gap-1 text-[14px] font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : (isTemp ? "bg-slate-300 px-1.5 -my-1 py-1 self-stretch" : ""))} title={emp.name}>
         {isConflict && <AlertCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" title="この枠に定員を超えて配置されています" />}
         <span className="truncate">{emp.name}</span>
+        <EmployeeInfoBadge emp={emp} />
       </div>
       
       <div className={cx("emp-col-grade shrink-0 truncate text-[11px] text-center font-bold", isConflict ? "text-rose-700" : "text-black", promoBg ? `${promoBg} px-1 rounded-sm` : "")} title={isNext ? emp.nextGrade : emp.currentGrade}>
@@ -176,7 +193,7 @@ export const EmployeeCell = ({ emp, isNext, isEmpty, onClick, isPost, moveProps,
   );
 };
 
-export const EmployeeRow = ({ isFirst, titleIcon, titleText, onTitleEdit, onTitleDelete, onMoveUp, onMoveDown, currentEmp, nextEmp, onCurrentClick, onNextClick, isIndent = false, isPost = false, currentMove, nextMove, currConflict, nextConflict, rowAnchorId }) => {
+export const EmployeeRow = ({ isFirst, titleIcon, titleText, onTitleEdit, onTitleDelete, onMoveUp, onMoveDown, currentEmp, nextEmp, onCurrentClick, onNextClick, isIndent = false, isPost = false, currentMove, nextMove, currConflict, nextConflict, rowAnchorId, placement }) => {
   const { filterLevel, showContextMenu } = useApp();
   const applyPostStyle = isPost && filterLevel === 0;
   const isNewlyAssigned = !currentEmp && !!nextEmp;
@@ -187,6 +204,10 @@ export const EmployeeRow = ({ isFirst, titleIcon, titleText, onTitleEdit, onTitl
       onContextMenu={(e) => {
         if (isPost && (onTitleEdit || onTitleDelete || onMoveUp || onMoveDown)) {
           showContextMenu(e, 'post', {
+            deptId: placement?.dId ?? null,
+            postId: placement?.pId ?? null,
+            groupId: placement?.gId ?? null,
+            groupPostId: placement?.gpId ?? null,
             postName: titleText,
             onTitleEdit,
             onTitleDelete,
@@ -254,6 +275,7 @@ export const EmployeeRow = ({ isFirst, titleIcon, titleText, onTitleEdit, onTitl
       moveProps={currentMove} 
       isConflict={currConflict} 
       hasPeer={!!nextEmp} 
+      placement={placement}
     />
     
     <EmployeeCell 
@@ -265,7 +287,8 @@ export const EmployeeRow = ({ isFirst, titleIcon, titleText, onTitleEdit, onTitl
       moveProps={nextMove} 
       isConflict={nextConflict} 
       hasPeer={!!currentEmp} 
-      isIncreased={isNewlyAssigned}
+      isIncreased={isNewlyAssigned} 
+      placement={placement}
     />
     
       <div className={cx("w-[40px] border-l border-slate-500 flex items-center justify-center shrink-0 bg-white/50 z-20", applyPostStyle ? "border-sky-400" : "border-slate-500")}>

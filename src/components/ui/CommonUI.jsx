@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef, createContext, useContext } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Users, Building2, UserPlus, CornerDownRight, Layers, Award, AlertCircle, 
   UserMinus, Edit2, Trash2, X, Plus, FolderPlus, Undo, Redo, 
@@ -152,3 +153,90 @@ export const PlacementSelector = ({ deptId, postId, groupId, groupPostId, depart
     </div>
   );
 };
+
+export const EmployeeInfoBadge = ({ emp }) => {
+  const [tooltipPos, setTooltipPos] = useState(null);
+
+  const desired = (emp?.desiredAssignment || '').trim();
+  const special = (emp?.specialCircumstances || '').trim();
+  const memo = (emp?.note || '').trim();
+
+  if (!desired && !special && !memo) return null;
+
+  const handleMouseEnter = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const tooltipWidth = 280;
+    const vw = window.innerWidth;
+    const width = Math.min(tooltipWidth, Math.max(180, vw - 24));
+    const left = Math.min(Math.max(12, rect.left + rect.width / 2 - width / 2), Math.max(12, vw - width - 12));
+    const showBelow = rect.top < 140;
+    setTooltipPos({
+      left,
+      top: showBelow ? rect.bottom + 6 : rect.top - 6,
+      showBelow,
+      width
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setTooltipPos(null);
+  };
+
+  return (
+    <span
+      title=""
+      className="inline-flex items-center gap-0.5 shrink-0"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      {desired && (
+        <span className="bg-sky-100 text-sky-700 border border-sky-300 text-[9px] leading-none px-1 py-0.5 rounded font-bold select-none">
+          希
+        </span>
+      )}
+      {special && (
+        <span className="bg-amber-100 text-amber-800 border border-amber-300 text-[9px] leading-none px-1 py-0.5 rounded font-bold select-none">
+          事
+        </span>
+      )}
+      {memo && (
+        <span className="bg-violet-100 text-violet-700 border border-violet-300 text-[9px] leading-none px-1 py-0.5 rounded font-bold select-none">
+          特
+        </span>
+      )}
+      {tooltipPos && typeof document !== 'undefined' && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            left: `${tooltipPos.left}px`,
+            top: `${tooltipPos.top}px`,
+            width: `${tooltipPos.width}px`,
+            transform: tooltipPos.showBelow ? 'none' : 'translateY(-100%)'
+          }}
+          className="z-[9990] pointer-events-none bg-slate-800 text-white text-[11px] p-2.5 rounded-lg shadow-xl border border-slate-700 space-y-1.5 text-left"
+        >
+          {desired && (
+            <div>
+              <div className="text-[10px] font-bold text-sky-300">配属希望</div>
+              <div className="whitespace-pre-wrap break-words text-slate-100">{desired}</div>
+            </div>
+          )}
+          {special && (
+            <div>
+              <div className="text-[10px] font-bold text-amber-300">特殊事情</div>
+              <div className="whitespace-pre-wrap break-words text-slate-100">{special}</div>
+            </div>
+          )}
+          {memo && (
+            <div>
+              <div className="text-[10px] font-bold text-violet-300">特記事項</div>
+              <div className="whitespace-pre-wrap break-words text-slate-100">{memo}</div>
+            </div>
+          )}
+        </div>,
+        document.body
+      )}
+    </span>
+  );
+};
+

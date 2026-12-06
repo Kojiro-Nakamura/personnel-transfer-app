@@ -33,9 +33,11 @@ import { DuplicateTabBlocker } from './components/common/DuplicateTabBlocker.jsx
 export const AppContent = () => {
   const app = useApp();
   const { 
-    zoom, departments, deptMap, selectedEmp, isPickingMode, employees, currentFileName, cancelSelection, setZoom, filterLevel, setFilterLevel, 
+    zoom, departments, deptMap, selectedEmp, isPickingMode, pickingActionMode, setPickingActionMode,
+    employees, currentFileName, cancelSelection, setZoom, filterLevel, setFilterLevel, 
     undo, redo, canUndo, canRedo, handleRollOver, activePlanId, plans, openModal, mutations, modals, closeModal, 
     targetYear, setTargetYear, switchPlan, duplicatePlan, deletePlan, updatePlanName, collapsedDepts, expandDept, expandAll, collapseAll, 
+    hasUnsavedChanges, markDirty, storageError, clearStorageError,
     exportToJSON, exportToHTML, exportToExcel, exportUnifiedExcelBtn, exportModalExcelBtn, loadJSON, loadFromData, handleCellClick, handleAssign, notes,
     contextMenu, closeContextMenu, hoverStore
   } = app;
@@ -274,6 +276,16 @@ export const AppContent = () => {
     }
   }, [collapsedDepts, expandDept, actZoom]);
 
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
   const baseFileName = useMemo(() => { 
     const d = new Date(); 
     return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}_${getEraFormattedYear(targetYear)}人事異動案_ver1`; 
@@ -305,7 +317,7 @@ export const AppContent = () => {
           <div className="flex items-center gap-3">
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Logo" className="w-7 h-7 rounded shadow-sm" />
             <div className="flex items-center bg-white/20 border border-white/30 rounded overflow-hidden p-1">
-              <input type="number" value={targetYear} onChange={(e) => setTargetYear(Number(e.target.value))} className="w-20 bg-transparent text-center text-sm font-bold text-white outline-none always-show-spinners" title="対象年度" />
+              <input type="number" value={targetYear} onChange={(e) => { setTargetYear(Number(e.target.value)); markDirty(); }} className="w-20 bg-transparent text-center text-sm font-bold text-white outline-none always-show-spinners" title="対象年度" />
             </div>
             <h1 className="text-base font-bold text-white flex items-center gap-2">
               <span>年度(R{targetYear - 2018})人事異動案</span>
@@ -336,7 +348,16 @@ export const AppContent = () => {
             <button onClick={() => openModal('chainTransfer')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="玉突き異動表（つなぎ表）を表示する"><GitMerge className="w-4 h-4 mr-1" />つなぎ表</button>
             <button onClick={handleOpenRecruitmentSim} className="bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-300 text-indigo-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="現在表示中の案をもとに中長期採用計画・人員構成シミュレーターを別ウィンドウで開く"><TrendingUp className="w-4 h-4 mr-1" />採用計画</button>
             <button onClick={() => openModal('saveFile', { type: 'org', defaultName: currentFileName ? currentFileName.replace('.json', '') + '_人事異動案' + filterSuffix : baseFileName + '_人事異動案' + filterSuffix, options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }], showCountToggle: true, defaultShowCount: true })} className="bg-emerald-500/30 hover:emerald-500/50 border border-emerald-300 text-emerald-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="現在の人事異動案をファイルとして保存する"><Table className="w-4 h-4 mr-1" />人事異動案</button>
-            <button onClick={() => openModal('saveFile', { type: 'json', defaultName: currentFileName ? currentFileName.replace('.json', '') : baseFileName })} className="bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-300 text-cyan-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="現在のデータをJSONファイルとして保存する"><DownloadCloud className="w-4 h-4 mr-1" />保存</button>
+            <button
+              onClick={() => openModal('saveFile', { type: 'json', defaultName: currentFileName ? currentFileName.replace('.json', '') : baseFileName })}
+              className="relative bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-300 text-cyan-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold"
+              title={hasUnsavedChanges ? "未保存の変更があります。クリックしてJSONファイルとして保存します" : "現在のデータをJSONファイルとして保存する"}
+            >
+              <DownloadCloud className="w-4 h-4 mr-1" />保存
+              {hasUnsavedChanges && (
+                <span className="ml-1.5 w-2 h-2 rounded-full bg-amber-300 ring-2 ring-amber-300/40" aria-label="未保存の変更あり" />
+              )}
+            </button>
             <button onClick={() => openModal('openFile')} className="bg-slate-400/30 hover:bg-slate-400/50 border border-slate-300 text-slate-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm" title="保存したデータを読み込む"><FolderOpen className="w-4 h-4 mr-1" />開く</button>
             <input type="file" accept=".json" className="hidden" ref={partialImportInputRef} onChange={handlePartialImport} />
             <button onClick={() => partialImportInputRef.current?.click()} className="bg-orange-500/30 hover:bg-orange-500/50 border border-orange-300 text-orange-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm" title="他のJSONファイルから「特記事項」「配属希望」「特殊事情」の3項目のみを読み込んで上書きします（氏名・職員番号で突合）"><Download className="w-4 h-4 mr-1" />一部インポート</button>
@@ -350,13 +371,18 @@ export const AppContent = () => {
                 {p.id === activePlanId && (
                   <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100">
                     <button onClick={(e) => { e.stopPropagation(); openModal('planName', p.name); }} title="案の名前を変更する" className="hover:text-[#5f8cc5] transition-colors"><Edit2 className="w-3 h-3" /></button>
-                    {plans.length > 1 && <button onClick={(e) => { e.stopPropagation(); deletePlan(p.id); }} title="この案を削除する" className="hover:text-rose-500 transition-colors"><X className="w-3 h-3" /></button>}
+                    {plans.length > 1 && <button onClick={(e) => { e.stopPropagation(); openModal('delConfirm', { type: 'plan', id: p.id, title: p.name }); }} title="この案を削除する" className="hover:text-rose-500 transition-colors"><X className="w-3 h-3" /></button>}
                   </div>
                 )}
               </div>
             ))}
             <button onClick={duplicatePlan} className="flex items-center gap-1 px-4 py-2 text-white/80 hover:text-white text-sm font-bold transition-colors shrink-0" title="現在の案を複製して別案を作成する"><Copy className="w-4 h-4" /> 複製</button>
             {currentFileName && <div className="flex items-center ml-2 px-3 py-1 bg-white/20 text-white shadow-sm rounded-full text-[11px] select-none shrink-0"><FileText className="w-3 h-3 mr-1" />{currentFileName}</div>}
+            {hasUnsavedChanges && (
+              <div className="flex items-center ml-1.5 px-2 py-0.5 bg-amber-400/25 border border-amber-300/60 text-amber-100 rounded-full text-[11px] font-bold select-none shrink-0" title="最後のJSON保存または読み込み以降に未保存の変更があります">
+                未保存
+              </div>
+            )}
           </div>
           <div className="flex gap-2 pb-1.5 items-center shrink-0">
             <DepartmentJumpMenu
@@ -401,6 +427,18 @@ export const AppContent = () => {
           </div>
         </div>
       </header>
+
+      {storageError && (
+        <div className="bg-amber-50 border-b border-amber-300 text-amber-900 px-3 py-1.5 text-xs font-bold flex items-center justify-between gap-2 z-30">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{storageError}</span>
+          </div>
+          <button type="button" onClick={clearStorageError} className="p-0.5 rounded hover:bg-amber-200/60 text-amber-800" title="警告を閉じる">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* メイン画面（表エリア） */}
       <div id="app-main" className="flex-1 overflow-hidden relative w-full">
@@ -506,22 +544,64 @@ export const AppContent = () => {
         }
 
         
+        const pickingGuideText =
+          pickingActionMode === 'swap'
+            ? '入れ替え先の職員枠（来年度・右列）または未配置カードをクリックしてください'
+            : pickingActionMode === 'chain'
+              ? '押し出す配置先の職員枠（来年度・右列）をクリックすると、元の職員を続けて掴みます'
+              : '来年度の配属先の枠をクリックしてください';
+
         return (
-          <div id="app-floating-bar" className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-[#0F828C] text-white px-6 py-4 rounded-xl shadow-2xl z-[150] flex flex-col gap-3 border-2 border-white min-w-[480px] animate-floating-bar">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-amber-200" />
-                <span className="font-bold text-[13px] text-slate-50">来年度の配属先の枠をクリックしてください</span>
+          <div id="app-floating-bar" className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-[#0F828C] text-white px-6 py-4 rounded-xl shadow-2xl z-[150] flex flex-col gap-3 border-2 border-white min-w-[540px] max-w-[95vw] animate-floating-bar">
+            <div className="flex justify-between items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <Users className="w-5 h-5 text-amber-200 shrink-0" />
+                <span className="font-bold text-[13px] text-slate-50">{pickingGuideText}</span>
+                <div className="flex items-center bg-black/20 rounded-lg p-0.5 border border-white/25 ml-1 shrink-0" role="group" aria-label="配置モード">
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setPickingActionMode('assign'); }}
+                    className={cx(
+                      "px-2 py-0.5 rounded text-[11px] font-bold transition-colors",
+                      pickingActionMode === 'assign' ? "bg-white text-[#0F828C] shadow-sm" : "text-white/85 hover:text-white"
+                    )}
+                    title="選択した職員をそのまま配置します"
+                  >
+                    通常配置
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setPickingActionMode('swap'); }}
+                    className={cx(
+                      "px-2 py-0.5 rounded text-[11px] font-bold transition-colors",
+                      pickingActionMode === 'swap' ? "bg-indigo-500 text-white shadow-sm" : "text-white/85 hover:text-white"
+                    )}
+                    title="別の職員の枠をクリックして2人の来年度配置を入れ替えます"
+                  >
+                    入れ替え
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setPickingActionMode('chain'); }}
+                    className={cx(
+                      "px-2 py-0.5 rounded text-[11px] font-bold transition-colors",
+                      pickingActionMode === 'chain' ? "bg-fuchsia-500 text-white shadow-sm" : "text-white/85 hover:text-white"
+                    )}
+                    title="別職員の枠へ配置し、押し出された職員を続けて掴みます（玉突き異動）"
+                  >
+                    玉突き
+                  </button>
+                </div>
                 <button
                   onClick={(e) => { e.stopPropagation(); openModal('emp', selEmp); }}
-                  className="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1 ml-3 rounded text-[11px] font-bold transition-colors flex items-center shadow-sm border border-sky-400"
+                  className="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1 ml-1 rounded text-[11px] font-bold transition-colors flex items-center shadow-sm border border-sky-400"
                   title="職員の情報を編集"
                 >
                   <Edit2 className="w-3.5 h-3.5 mr-1" />
                   職員情報を編集
                 </button>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button 
                   onClick={cancelSelection} 
                   className="bg-white text-[#0F828C] hover:bg-slate-100 px-4 py-1.5 rounded-full text-xs font-bold transition-colors shadow" 
@@ -591,7 +671,7 @@ export const AppContent = () => {
         employees={employees} 
         departments={departments} 
         targetYear={targetYear} 
-        onSave={(u, d, a, ud) => { if (ud) mutations.updateAllDepartments(ud); mutations.bulkProcessEmployees(u, d, a); closeModal('bulkEdit'); }} 
+        onSave={(u, d, a, ud) => { mutations.bulkProcessEmployees(u, d, a, ud || null); closeModal('bulkEdit'); }} 
         onExportList={() => openModal('saveFile', { type: 'list', defaultName: currentFileName ? currentFileName.replace('.json', '') + '_職員一覧' : baseFileName + '_職員一覧', options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }] })}
       />
       <NameEditModal isOpen={modals.dept.isOpen} title="部署編集" data={modals.dept.data} onClose={() => closeModal('dept')} onSave={d => modals.dept.data ? mutations.updateDepartment(modals.dept.data.id, d) : mutations.addDepartment(d)} />
@@ -599,7 +679,7 @@ export const AppContent = () => {
       <NameEditModal isOpen={modals.group.isOpen} title="班編集" data={modals.group.data?.group} onClose={() => closeModal('group')} onSave={d => modals.group.data?.group ? mutations.updateGroup(modals.group.data.deptId, modals.group.data.group.id, d) : mutations.addGroup(modals.group.data.deptId, d)} />
       <NameEditModal isOpen={modals.groupPost.isOpen} title="班内ポスト編集" data={modals.groupPost.data?.post} onClose={() => closeModal('groupPost')} onSave={d => modals.groupPost.data?.post ? mutations.updateGroupPost(modals.groupPost.data.deptId, modals.groupPost.data.groupId, modals.groupPost.data.post.id, d) : mutations.addGroupPost(modals.groupPost.data.deptId, modals.groupPost.data.groupId, d)} />
       <NameEditModal isOpen={modals.planName.isOpen} title="名前変更" data={{ name: modals.planName.data }} onClose={() => closeModal('planName')} onSave={d => updatePlanName(activePlanId, d.name)} />
-      <DeleteConfirmModal isOpen={modals.delConfirm.isOpen} data={modals.delConfirm.data} onClose={() => closeModal('delConfirm')} onConfirm={d => { if (d.type === 'dept') mutations.deleteDepartment(d.id); else if (d.type === 'post') mutations.deletePost(d.deptId, d.id); else if (d.type === 'group') mutations.deleteGroup(d.deptId, d.id); else if (d.type === 'groupPost') mutations.deleteGroupPost(d.deptId, d.groupId, d.id); else if (d.type === 'emp') { mutations.deleteEmployee(d.id); if (selectedEmp?.id === d.id) cancelSelection(); } }} />
+      <DeleteConfirmModal isOpen={modals.delConfirm.isOpen} data={modals.delConfirm.data} onClose={() => closeModal('delConfirm')} onConfirm={d => { if (d.type === 'dept') mutations.deleteDepartment(d.id); else if (d.type === 'post') mutations.deletePost(d.deptId, d.id); else if (d.type === 'group') mutations.deleteGroup(d.deptId, d.id); else if (d.type === 'groupPost') mutations.deleteGroupPost(d.deptId, d.groupId, d.id); else if (d.type === 'emp') { mutations.deleteEmployee(d.id); if (selectedEmp?.id === d.id) cancelSelection(); } else if (d.type === 'plan') { deletePlan(d.id); } }} />
       <FileOpenModal
         isOpen={modals.openFile.isOpen}
         onClose={() => closeModal('openFile')}

@@ -5,7 +5,7 @@ import { exportPlanToExcel, exportUnifiedExcel } from '../utils/exportExcel.js';
 import { exportModalExcel } from '../utils/exportModalExcel.js';
 import { buildPlanStandaloneHtml } from '../utils/exportPlanHtml.js';
 
-export function useExportActions({ targetYear, activePlanId, plans, employees, departments, notes, filterLevel, deptMap, currMap, nextMap, setCurrentFileName }) {
+export function useExportActions({ targetYear, activePlanId, plans, employees, departments, notes, filterLevel, deptMap, currMap, nextMap, setCurrentFileName, onJsonSaved }) {
   const exportToJSON = useCallback((fileName) => {
     const dataToSave = { 
       targetYear, 
@@ -14,8 +14,9 @@ export function useExportActions({ targetYear, activePlanId, plans, employees, d
     };
     downloadFile(JSON.stringify(dataToSave, null, 2), 'application/json', fileName);
     setCurrentFileName(fileName);
+    onJsonSaved?.();
     saveSnapshot(fileName, dataToSave).catch(err => console.error("Failed to save snapshot", err));
-  }, [targetYear, activePlanId, plans, employees, departments, notes, setCurrentFileName]);
+  }, [targetYear, activePlanId, plans, employees, departments, notes, setCurrentFileName, onJsonSaved]);
 
   const exportToHTML = useCallback((fileName, showCount = true) => {
     const activePlan = (plans || []).find(p => p.id === activePlanId);

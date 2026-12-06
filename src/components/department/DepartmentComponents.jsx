@@ -182,6 +182,7 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
                 <EmployeeRow 
                   key={`${post.id}-${i}`} 
                   rowAnchorId={`postRow-${dept.id}-${post.id}-${i}`} 
+                  placement={{ dId: dept.id, pId: post.id, gId: null, gpId: null }}
                   isFirst={i === 0} 
                   isPost={true} 
                   titleIcon={<Award className="w-3.5 h-3.5 text-sky-600 shrink-0" />} 
@@ -313,6 +314,7 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
                       <EmployeeRow 
                         key={`${gp.id}-${i}`} 
                         rowAnchorId={`groupPostRow-${dept.id}-${grp.id}-${gp.id}-${i}`} 
+                        placement={{ dId: dept.id, pId: null, gId: grp.id, gpId: gp.id }}
                         isFirst={i === 0} 
                         isIndent={true} 
                         isPost={true} 
@@ -347,6 +349,7 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
                       <EmployeeRow 
                         key={`direct-${grp.id}-${i}`} 
                         rowAnchorId={`directRow-${dept.id}-${grp.id}-${i}`} 
+                        placement={{ dId: dept.id, pId: null, gId: grp.id, gpId: null }}
                         isFirst={i === 0} 
                         isIndent={true} 
                         titleText="班員" 
@@ -382,6 +385,7 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
                 <EmployeeRow 
                   key={`dept-direct-${dept.id}-${i}`} 
                   rowAnchorId={`deptDirectRow-${dept.id}-${i}`} 
+                  placement={{ dId: dept.id, pId: null, gId: null, gpId: null }}
                   isFirst={i === 0} 
                   titleText="課直属(一般)" 
                   currentEmp={curr} 

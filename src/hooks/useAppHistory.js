@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { STORAGE_KEY } from '../constants/config.js';
 export function useAppHistory(initialState) {
   const [targetYear, setTargetYear] = useState(initialState.targetYear);
@@ -14,15 +14,67 @@ export function useAppHistory(initialState) {
   const [future, setFuture] = useState([]);
   const [selectedEmp, setSelectedEmp] = useState(null); 
   const [currentFileName, setCurrentFileName] = useState(initialState.currentFileName || '');
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [storageError, setStorageError] = useState(null);
 
-  useEffect(() => { 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ 
-      targetYear, 
-      activePlanId, 
-      currentFileName,
-      plans: plans.map(p => p.id === activePlanId ? { ...p, employees, departments, notes } : p) 
-    })); 
-  }, [targetYear, activePlanId, plans, employees, departments, notes, currentFileName]);
+  const markDirty = useCallback(() => setHasUnsavedChanges(true), []);
+  const markSaved = useCallback(() => setHasUnsavedChanges(false), []);
+  const clearStorageError = useCallback(() => setStorageError(null), []);
+
+  const latestPayloadRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const hasPendingSaveRef = useRef(false);
+
+  const storagePayload = useMemo(() => ({
+    targetYear,
+    activePlanId,
+    currentFileName,
+    plans: plans.map(p => p.id === activePlanId ? { ...p, employees, departments, notes } : p)
+  }), [targetYear, activePlanId, plans, employees, departments, notes, currentFileName]);
+
+  latestPayloadRef.current = storagePayload;
+
+  const writeToStorage = useCallback(() => {
+    hasPendingSaveRef.current = false;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(latestPayloadRef.current));
+      setStorageError(null);
+    } catch (err) {
+      console.error('Failed to save to localStorage:', err);
+      setStorageError('ブラウザの自動保存容量の上限に達しました。JSONファイルへ保存し、不要な案を削除してください。');
+    }
+  }, []);
+
+  useEffect(() => {
+    hasPendingSaveRef.current = true;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      writeToStorage();
+    }, 300);
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, [storagePayload, writeToStorage]);
+
+  useEffect(() => {
+    const handlePageHide = () => {
+      if (hasPendingSaveRef.current) {
+        if (saveTimerRef.current) {
+          clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+        writeToStorage();
+      }
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => window.removeEventListener('pagehide', handlePageHide);
+  }, [writeToStorage]);
 
   const commit = useCallback(() => { 
     setPast(prev => { 
@@ -30,6 +82,7 @@ export function useAppHistory(initialState) {
       return nextPast.length > 30 ? nextPast.slice(1) : nextPast; 
     }); 
     setFuture([]); 
+    setHasUnsavedChanges(true);
   }, [employees, departments, notes]);
 
   const undo = useCallback(() => { 
@@ -38,9 +91,10 @@ export function useAppHistory(initialState) {
     setFuture(f => [{ employees, departments, notes }, ...f]); 
     setEmployees(previous.employees); 
     setDepartments(previous.departments); 
-    setNotes(previous.notes || []);
+    setNotes(previous.notes || []); 
     setPast(v => v.slice(0, v.length - 1)); 
     setSelectedEmp(null); 
+    setHasUnsavedChanges(true);
   }, [past, employees, departments, notes]);
 
   const redo = useCallback(() => { 
@@ -49,9 +103,10 @@ export function useAppHistory(initialState) {
     setPast(p => [...p, { employees, departments, notes }]); 
     setEmployees(next.employees); 
     setDepartments(next.departments); 
-    setNotes(next.notes || []);
+    setNotes(next.notes || []); 
     setFuture(f => f.slice(1)); 
     setSelectedEmp(null); 
+    setHasUnsavedChanges(true);
   }, [future, employees, departments, notes]);
 
   const switchPlan = useCallback((id) => { 
@@ -85,6 +140,7 @@ export function useAppHistory(initialState) {
     setActivePlanId(newId); 
     setPast([]); 
     setFuture([]); 
+    setHasUnsavedChanges(true);
   }, [activePlanId, currentPlan.name, employees, departments, notes]);
 
   const deletePlan = useCallback((id) => { 
@@ -101,12 +157,14 @@ export function useAppHistory(initialState) {
       } 
       return n; 
     }); 
+    setHasUnsavedChanges(true);
   }, [activePlanId]);
 
   return {
     targetYear, setTargetYear, plans, setPlans, activePlanId, setActivePlanId,
     departments, setDepartments, employees, setEmployees, notes, setNotes,
     currentFileName, setCurrentFileName, past, future, selectedEmp, setSelectedEmp,
+    hasUnsavedChanges, markDirty, markSaved, storageError, clearStorageError,
     commit, undo, redo, switchPlan, duplicatePlan, deletePlan,
   };
-}
+}

@@ -125,9 +125,16 @@ export function AppProvider({ children }) {
   
   const [zoom, setZoom] = useState(1);
   const hoverStore = useMemo(() => createHoverStore(), []);
-  const [lastAssignedEmpId, setLastAssignedEmpId] = useState(null);
+  const [lastAssignedEmpIds, setLastAssignedEmpIds] = useState([]);
+  const [pickingActionMode, setPickingActionMode] = useState('assign');
   const [collapsedDepts, setCollapsedDepts] = useState({});
   const [filterLevel, setFilterLevel] = useState(0);
+
+  useEffect(() => {
+    if (!history.selectedEmp) {
+      setPickingActionMode('assign');
+    }
+  }, [history.selectedEmp]);
 
   const [modals, setModals] = useState({ 
     emp: { isOpen: false, data: null }, 
@@ -154,8 +161,8 @@ export function AppProvider({ children }) {
   const showContextMenu = useCallback((e, type, data) => {
     e.preventDefault();
     e.stopPropagation();
-    const menuWidth = 240;
-    const menuHeight = 280;
+    const menuWidth = 290;
+    const menuHeight = 360;
     const x = Math.min(e.clientX, Math.max(8, window.innerWidth - menuWidth - 8));
     const y = Math.min(e.clientY, Math.max(8, window.innerHeight - menuHeight - 8));
     setContextMenu({ id: Date.now(), x, y, type, data });
@@ -179,6 +186,7 @@ export function AppProvider({ children }) {
   
   const updatePlanName = useCallback((id, name) => {
     history.setPlans(prev => prev.map(plan => plan.id === id ? { ...plan, name } : plan));
+    history.markDirty();
   }, [history]);
 
   const expandDept = useCallback((id) => {
@@ -268,10 +276,18 @@ export function AppProvider({ children }) {
     return { deptMap: map, nextMap: unNext, currMap: unCurr };
   }, [history.employees, history.departments]);
 
-  const handleAssign = useCallback((empId, placement) => {
-    const emp = history.employees.find(e => e.id === empId);
-    if (!emp) return;
+  const flashAssignedEmps = useCallback((ids) => {
+    const arr = (ids || []).filter(Boolean);
+    setLastAssignedEmpIds(arr);
+    setTimeout(() => {
+      setLastAssignedEmpIds(prev => (
+        prev.length === arr.length && prev.every((v, i) => v === arr[i]) ? [] : prev
+      ));
+    }, 650);
+  }, []);
 
+  const maybePromptTitleChange = useCallback((emp, placement) => {
+    if (!emp || !placement) return false;
     const { dId, pId, gId, gpId } = placement;
     let targetPostName = null;
 
@@ -292,12 +308,6 @@ export function AppProvider({ children }) {
       }
     }
 
-    mutations.assignSlot(empId, placement);
-    setLastAssignedEmpId(empId);
-    setTimeout(() => {
-      setLastAssignedEmpId(prev => prev === empId ? null : prev);
-    }, 650);
-
     if (targetPostName) {
       const currentTitle = emp.currentTitle || '';
       if (targetPostName !== currentTitle) {
@@ -308,37 +318,103 @@ export function AppProvider({ children }) {
         if (!(isCurrentHancho && isTargetHancho) && !isTargetGL) {
           setTimeout(() => {
              openModal('titleChangeConfirm', {
-               empId: empId,
+               empId: emp.id,
                empName: emp.name,
                oldTitle: currentTitle,
                newTitle: targetPostName
              });
           }, 50);
+          return true;
         }
       }
     }
-  }, [history.employees, history.departments, mutations, openModal]);
+    return false;
+  }, [history.departments, openModal]);
+
+  const cancelSelection = useCallback(() => {
+    history.setSelectedEmp(null);
+    setPickingActionMode('assign');
+  }, [history]);
+
+  const handleAssign = useCallback((empId, placement) => {
+    const emp = history.employees.find(e => e.id === empId);
+    if (!emp) return;
+
+    mutations.assignSlot(empId, placement);
+    flashAssignedEmps([empId]);
+    maybePromptTitleChange(emp, placement);
+  }, [history.employees, mutations, flashAssignedEmps, maybePromptTitleChange]);
+
+  const handleSwap = useCallback((empIdA, empIdB) => {
+    if (!empIdA || !empIdB || empIdA === empIdB) return;
+    const empA = history.employees.find(e => e.id === empIdA);
+    const empB = history.employees.find(e => e.id === empIdB);
+    if (!empA || !empB) return;
+
+    const placementForA = {
+      dId: empB.departmentId || 'unassigned',
+      pId: empB.postId ?? null,
+      gId: empB.groupId ?? null,
+      gpId: empB.groupPostId ?? null
+    };
+    const placementForB = {
+      dId: empA.departmentId || 'unassigned',
+      pId: empA.postId ?? null,
+      gId: empA.groupId ?? null,
+      gpId: empA.groupPostId ?? null
+    };
+
+    mutations.swapEmployees(empIdA, empIdB);
+    flashAssignedEmps([empIdA, empIdB]);
+    cancelSelection();
+
+    if (!maybePromptTitleChange(empA, placementForA)) {
+      maybePromptTitleChange(empB, placementForB);
+    }
+  }, [history.employees, mutations, flashAssignedEmps, cancelSelection, maybePromptTitleChange]);
+
+  const handleChainPush = useCallback((incomingEmpId, displacedEmpId, placement) => {
+    if (!incomingEmpId || !displacedEmpId || incomingEmpId === displacedEmpId || !placement?.dId) return;
+    const incomingEmp = history.employees.find(e => e.id === incomingEmpId);
+    const displacedEmp = history.employees.find(e => e.id === displacedEmpId);
+    if (!incomingEmp || !displacedEmp) return;
+
+    mutations.chainPushEmployee(incomingEmpId, displacedEmpId, placement);
+    flashAssignedEmps([incomingEmpId]);
+    history.setSelectedEmp({ id: displacedEmpId, isSource: false });
+    setPickingActionMode('chain');
+    maybePromptTitleChange(incomingEmp, placement);
+  }, [history, mutations, flashAssignedEmps, maybePromptTitleChange]);
 
   const handleCellClick = useCallback((tId, src, dId, pId = null, gId = null, gpId = null) => {
     if (!history.selectedEmp) { 
       if (tId) {
         history.setSelectedEmp({ id: tId, isSource: src }); 
+        setPickingActionMode('assign');
       } else if (!src && dId !== 'unassigned' && dId !== 'retired') {
         openModal('empSelect', { dId, pId, gId, gpId });
       }
     } else {
       if (history.selectedEmp.id === tId && history.selectedEmp.isSource === src) {
-        history.setSelectedEmp(null);
+        cancelSelection();
       } else {
         if (src) {
           if (tId) history.setSelectedEmp({ id: tId, isSource: src });
           return;
         }
+        if (pickingActionMode === 'swap' && tId && tId !== history.selectedEmp.id) {
+          handleSwap(history.selectedEmp.id, tId);
+          return;
+        }
+        if (pickingActionMode === 'chain' && tId && tId !== history.selectedEmp.id && dId !== 'unassigned' && dId !== 'retired') {
+          handleChainPush(history.selectedEmp.id, tId, { dId, pId, gId, gpId });
+          return;
+        }
         handleAssign(history.selectedEmp.id, { dId, pId, gId, gpId });
-        history.setSelectedEmp(null);
+        cancelSelection();
       }
     }
-  }, [history, handleAssign, openModal]);
+  }, [history, pickingActionMode, openModal, cancelSelection, handleSwap, handleChainPush, handleAssign]);
 
   const handleRollOver = useCallback(() => {
     history.commit();
@@ -439,6 +515,7 @@ export function AppProvider({ children }) {
     history.setEmployees(nEmps); 
     history.setTargetYear(y => y + 1); 
     history.setSelectedEmp(null); 
+    setPickingActionMode('assign');
     history.setNotes([]);
   }, [history]);
 
@@ -466,6 +543,8 @@ export function AppProvider({ children }) {
         if (fileName) {
           history.setCurrentFileName(fileName);
         }
+        history.markSaved();
+        setPickingActionMode('assign');
       } 
     } catch(err) { 
       console.error('Error loading data:', err);
@@ -508,7 +587,8 @@ export function AppProvider({ children }) {
     deptMap, 
     currMap, 
     nextMap, 
-    setCurrentFileName: history.setCurrentFileName
+    setCurrentFileName: history.setCurrentFileName,
+    onJsonSaved: history.markSaved
   });
 
   const notesMap = useMemo(() => {
@@ -519,19 +599,21 @@ export function AppProvider({ children }) {
     return m;
   }, [history.notes]);
 
-  const cancelSelection = useCallback(() => history.setSelectedEmp(null), [history]);
-
   const value = useMemo(() => ({ 
     ...history,
     notesMap,
     deptMap, nextMap, currMap,
-    zoom, setZoom, hoverStore, setHoveredEmpId: hoverStore.setHoveredId, lastAssignedEmpId, collapsedDepts, toggleDept, expandDept,
+    zoom, setZoom, hoverStore, setHoveredEmpId: hoverStore.setHoveredId,
+    lastAssignedEmpIds, lastAssignedEmpId: lastAssignedEmpIds[0] || null,
+    pickingActionMode, setPickingActionMode,
+    collapsedDepts, toggleDept, expandDept,
     filterLevel, setFilterLevel, modals, openModal, closeModal,
     contextMenu, showContextMenu, closeContextMenu,
     isPickingMode: !!history.selectedEmp, 
     canUndo: history.past.length > 0, 
     canRedo: history.future.length > 0, 
     expandAll, collapseAll, loadJSON, handleRollOver, handleCellClick, handleAssign,
+    handleSwap, handleChainPush,
     updatePlanName,
     cancelSelection, 
     mutations,
@@ -543,10 +625,11 @@ export function AppProvider({ children }) {
     exportModalExcelBtn: exports.exportModalExcelBtn
   }), [
     history, notesMap, deptMap, nextMap, currMap,
-    zoom, hoverStore, lastAssignedEmpId, collapsedDepts, toggleDept, expandDept,
+    zoom, hoverStore, lastAssignedEmpIds, pickingActionMode, collapsedDepts, toggleDept, expandDept,
     filterLevel, modals, openModal, closeModal,
     contextMenu, showContextMenu, closeContextMenu,
     expandAll, collapseAll, loadJSON, handleRollOver, handleCellClick, handleAssign,
+    handleSwap, handleChainPush,
     updatePlanName, cancelSelection, mutations,
     exports.exportToJSON, loadFromData, exports.exportToHTML, exports.exportToExcel,
     exports.exportUnifiedExcelBtn, exports.exportModalExcelBtn
