@@ -1,4 +1,4 @@
-import { isPromotedGrade, calcNextSkills, calculateAge, recalcNextYearsAndSkills } from './helpers.js';
+import { isPromotedGrade, calculateAge, recalcNextYearsAndSkills } from './helpers.js';
 import { GRADE_TO_PROMO_KEY } from '../constants/config.js';
 
 export const validateEmployees = (employees, targetYear, departments) => {
@@ -29,13 +29,6 @@ export const validateEmployees = (employees, targetYear, departments) => {
 
     const isPromoted = isPromotedGrade(emp.currentGrade, emp.nextGrade);
     const activePromoKey = isPromoted ? GRADE_TO_PROMO_KEY[emp.nextGrade] : null;
-
-    let hasTargetYearPromo = false;
-    PROMO_KEYS.forEach(k => {
-      if (emp[k] && String(emp[k]).startsWith(String(targetYear))) {
-        hasTargetYearPromo = true;
-      }
-    });
 
     // 1. 昇進年度の未設定・消し忘れ
     if (isPromoted) {
@@ -260,7 +253,7 @@ export const validateEmployees = (employees, targetYear, departments) => {
   return warnings;
 };
 
-export const autoFixEmployees = (employees, targetYear, departments) => {
+export const autoFixEmployees = (employees, targetYear, _departments) => {
   const newEmps = JSON.parse(JSON.stringify(employees));
   const fixes = [];
   const PROMO_KEYS = ['promoYearChief', 'promoYearAssistant1', 'promoYearAssistant2', 'promoYearAssistant3', 'promoYearSecHead', 'promoYearDivHead', 'promoYearDeputyHead', 'promoYearDeptHead'];
@@ -273,9 +266,6 @@ export const autoFixEmployees = (employees, targetYear, departments) => {
 
     const isPromoted = isPromotedGrade(emp.currentGrade, emp.nextGrade);
     const activePromoKey = isPromoted ? GRADE_TO_PROMO_KEY[emp.nextGrade] : null;
-
-    const isSameDept = emp.currentDeptId === emp.departmentId;
-    const isSamePost = isSameDept && emp.currentPostId === emp.postId && emp.currentGroupId === emp.groupId && emp.currentGroupPostId === emp.groupPostId;
 
     // 0. Normalize Date Formats
     ['hireDate', ...PROMO_KEYS].forEach(k => {

@@ -136,7 +136,6 @@ export const RemarkCellInput = ({
   onChange,
   placeholder = "新採No.1など",
   className = "",
-  listId = "remark-list-bulk",
   candidates = REMARK_CANDIDATES
 }) => {
   const [isOpen, setIsOpen] = useState(false);

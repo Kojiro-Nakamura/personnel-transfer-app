@@ -85,14 +85,14 @@ export const parseJapaneseDate = (str) => {
   str = str.replace(/[！-～]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xfee0));
 
   // Try standard YYYY-MM-DD or YYYY/MM/DD or YYYY年MM月DD日
-  const adMatch = str.match(/^(\d{4})[-\/\.年](\d{1,2})[-\/\.月](\d{1,2})日?$/);
+  const adMatch = str.match(/^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/);
   if (adMatch) {
     const [, y, m, d] = adMatch;
     return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
   }
 
   // Try Japanese Era matching: e.g. S60.1.1, S60/01/01, S60-1-1, 昭和60年1月1日
-  const eraMatch = str.match(/^(M|T|S|H|R|明治|大正|昭和|平成|令和)(\d+|元)[-\/\.年](\d{1,2})[-\/\.月](\d{1,2})日?$/i);
+  const eraMatch = str.match(/^(M|T|S|H|R|明治|大正|昭和|平成|令和)(\d+|元)[-/.年](\d{1,2})[-/.月](\d{1,2})日?$/i);
   if (eraMatch) {
     let [, era, yearStr, monthStr, dayStr] = eraMatch;
     let year = yearStr === '元' ? 1 : parseInt(yearStr, 10);
@@ -123,7 +123,7 @@ export const parsePromoDate = (str) => {
   str = String(str).trim();
   // 全角英数字・記号を半角に変換、また末尾のゴミを削除
   str = str.replace(/[！-～]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xfee0));
-  str = str.split(/[\s　\(]/)[0];
+  str = str.split(/[\s　(]/)[0];
   
   if (/^\d{4}$/.test(str) || /^\d{4}年$/.test(str)) {
     const y = parseInt(str, 10);
@@ -918,7 +918,7 @@ export const getFormattedNameWithPrefix = (emp, isNext = false) => {
   return emp.name;
 };
 
-export const getFormattedNameForPlan = (emp, isNext = false) => {
+export const getFormattedNameForPlan = (emp, _isNext = false) => {
   if (!emp) return '';
   return emp.name;
 };

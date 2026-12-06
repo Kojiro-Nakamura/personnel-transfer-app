@@ -1,11 +1,9 @@
-import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountText, generateGradeSummary, isPromotedGrade, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, getEraSuffix, getEraSuffixForDate, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber, sortEmployeeList } from '../helpers.js';
-import { GRADE_LEVELS, GRADE_OPTIONS } from '../../constants/config.js';
-import { defaultFont, headerFont, borderStyle, thickBorderStyle, grayBorderStyle, grayThickBorderStyle, getCellBorders, getBirthFiscalYear, getHireFiscalYearShort, getEraYearOnly } from './excelHelpers.js';
+import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, generateGradeSummary, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatServiceYearsText, formatDateForDisplay, sortEmployeeList } from '../helpers.js';
+import { getCellBorders } from './excelHelpers.js';
 
 // --- 職員一覧（Excel）出力 ---
 export const addListSheet = (workbook, sheetName, fileName, targetYear, employees, departments) => {
   const currentEraShort = getEraFormattedYear(targetYear - 1).split('(')[1].replace(')', '');
-  const targetEraShort = getEraFormattedYear(targetYear).split('(')[1].replace(')', '');
   const yearsSet = new Set();
   yearsSet.add(targetYear);
   employees.forEach(e => {
@@ -60,20 +58,6 @@ export const addListSheet = (workbook, sheetName, fileName, targetYear, employee
   };
 
   const gradeToPromoKey = { "部長級": "promoYearDeptHead", "次長級": "promoYearDeputyHead", "所属長級": "promoYearDivHead", "課長級": "promoYearSecHead", "補佐級III(補佐兼班長)": "promoYearAssistant3", "補佐級II(班長)": "promoYearAssistant2", "補佐級I(主任)": "promoYearAssistant1", "係長級(主査)": "promoYearChief" };
-  const getBorderHexColor = (grade) => {
-    switch (grade) {
-      case "部長級": return "FFC084FC";
-      case "次長級": return "FFF87171";
-      case "所属長級": return "FFFB923C";
-      case "課長級": return "FFFACC15";
-      case "補佐級III(補佐兼班長)": return "FF38BDF8";
-      case "補佐級II(班長)": return "FF34D399";
-      case "補佐級I(主任)": return "FFF472B6";
-      case "係長級(主査)": return "FF94A3B8";
-      case "一般": return "FFA5B4FC";
-      default: return "FFCBD5E1";
-    }
-  };
 
   const listDefaultFont = { name: 'BIZ UDPゴシック', size: 8 };
   const listHeaderFont = { name: 'BIZ UDPゴシック', size: 8, bold: true };
@@ -321,14 +305,11 @@ export const addListSheet = (workbook, sheetName, fileName, targetYear, employee
     vals.push(hireStr);
 
     const pKeys = ['hireDate', 'promoYearChief', 'promoYearAssistant1', 'promoYearAssistant2', 'promoYearAssistant3', 'promoYearSecHead', 'promoYearDivHead', 'promoYearDeputyHead', 'promoYearDeptHead'];
-    const gradeList = ['', '係長級(主査)', '補佐級I(主任)', '補佐級II(班長)', '補佐級III(補佐兼班長)', '課長級', '所属長級', '次長級', '部長級'];
     
     for (let idx = 1; idx < pKeys.length; idx++) {
       const key = pKeys[idx];
       let cellVal = emp[key] || '';
-      let isNextPromo = false;
       if (getGradeLevel(emp.nextGrade) > getGradeLevel(emp.currentGrade) && gradeToPromoKey[emp.nextGrade] === key) {
-         isNextPromo = true;
          cellVal = `${targetYear}-04-01`;
       }
       

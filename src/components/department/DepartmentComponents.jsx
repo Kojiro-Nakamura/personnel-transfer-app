@@ -1,17 +1,10 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef, createContext, useContext } from 'react';
+import React from 'react';
 import { 
-  Users, Building2, UserPlus, CornerDownRight, Layers, Award, AlertCircle, 
-  UserMinus, Edit2, Trash2, X, Plus, FolderPlus, Undo, Redo, 
-  FolderOpen, Download, ChevronsRight, Copy, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ChevronDown, ChevronRight, ChevronUp,
-  ChevronsUp, ChevronsDown, Filter, Table, List, FileText, DownloadCloud, MessageSquare, MessageSquareText
+  Building2, UserPlus, Layers, Award, Edit2, Trash2, FolderPlus, ArrowUp, ArrowDown, ChevronDown
 } from 'lucide-react';
-import { useApp, AppProvider } from '../../contexts/AppContext.jsx';
-import { cx, getGradeLevel, isPromotedGrade, getPromotedBgClass, getPromotedBgColorCode, calculateAge, parseJapaneseDate, parseCSVRow, getPairs, getCounts, formatCountText, formatCountTransition, generateGradeSummary, filterDirects, calcNextSkills, calcOrder, clearPlacement, createMoveProps, downloadFile, traverseOrgTree, getPlacementName, isDeptVisible, isGroupVisible } from '../../utils/helpers.js';
-import { GRADE_OPTIONS, STORAGE_KEY, GRADE_LEVELS } from '../../constants/config.js';
-import { INITIAL_DEPARTMENTS, INITIAL_EMPLOYEES } from '../../constants/initialData.js';
-
-
-import { EmployeeCell, EmployeeRow } from '../employee/EmployeeComponents.jsx';
+import { useApp } from '../../contexts/AppContext.jsx';
+import { cx, getGradeLevel, getPairs, getCounts, formatCountTransition, filterDirects, createMoveProps, isDeptVisible, isGroupVisible } from '../../utils/helpers.js';
+import { EmployeeRow } from '../employee/EmployeeComponents.jsx';
 import { CommentButton } from '../ui/CommonUI.jsx';
 export const AddSlotRow = ({ label, indentClass, onClickNext, anchorId }) => {
   const { filterLevel, isPickingMode, selectedEmp } = useApp();
@@ -168,7 +161,6 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
             const nextArr = dm.posts[post.id].next;
             const isCurrConflict = currentArr.length > 1;
             const isNextConflict = nextArr.length > 1;
-            const isPostIncreased = nextArr.length > currentArr.length;
             
             return getPairs(currentArr, nextArr).map(([curr, nxt, i]) => {
               if (filterLevel > 0) {
@@ -220,7 +212,6 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
             
             const gCCounts = getCounts(grpCurrEmps, false);
             const gNCounts = getCounts(grpNextEmps, true);
-            const isGrpIncreased = gNCounts.total > gCCounts.total;
             
             return (
               <React.Fragment key={grp.id}>
@@ -300,7 +291,6 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
                   const nextArr = dm.groups[grp.id].posts[gp.id].next;
                   const isCurrConflict = currentArr.length > 1;
                   const isNextConflict = nextArr.length > 1;
-                  const isGpIncreased = nextArr.length > currentArr.length;
                   
                   return getPairs(currentArr, nextArr).map(([curr, nxt, i]) => {
                     if (filterLevel > 0) {
@@ -341,7 +331,6 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
                 {(() => {
                   const directCurr = filterDirects(dm.groups[grp.id].direct.current, filterLevel, false);
                   const directNext = filterDirects(dm.groups[grp.id].direct.next, filterLevel, true);
-                  const isGrpDirectIncreased = dm.groups[grp.id].direct.next.length > dm.groups[grp.id].direct.current.length;
                   
                   return getPairs(directCurr, directNext).map(([curr, nxt, i]) => { 
                     if (!curr && !nxt) return null; 
@@ -375,7 +364,6 @@ export const DepartmentBlock = ({ dept, onMoveUp, onMoveDown, isHighlighted = fa
           
           {/* 課直属（一般） */}
           {(() => {
-            const isDeptDirectIncreased = dm.direct.next.length > dm.direct.current.length;
             return getPairs(
               filterDirects(dm.direct.current, filterLevel, false), 
               filterDirects(dm.direct.next, filterLevel, true)

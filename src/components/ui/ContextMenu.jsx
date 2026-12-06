@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState, useLayoutEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { 
   Edit2, Trash2, ArrowUp, ArrowDown, UserMinus, UserCheck, 
   UserPlus, FolderPlus, Layers, Building2, Award, Users, 
-  ChevronDown, X, CornerDownRight, ArrowLeftRight, Repeat 
+  ChevronDown, ArrowLeftRight, Repeat 
 } from 'lucide-react';
 import { cx } from '../../utils/helpers.js';
 
@@ -70,7 +70,7 @@ export const ContextMenu = ({ contextMenu, onClose, useAppHook }) => {
       <div 
         className="fixed inset-0 z-[9998] bg-transparent"
         onMouseDown={onClose}
-        onContextMenu={(e) => {
+        onContextMenu={() => {
           onClose();
         }}
       />

@@ -106,7 +106,7 @@ export function AppProvider({ children }) {
         }
         return d;
       }
-    } catch(e) {} 
+    } catch {} 
     
     return { 
       targetYear: 2027, 
@@ -621,6 +621,8 @@ export function AppProvider({ children }) {
     loadFromData,
     exportToHTML: exports.exportToHTML,
     exportToExcel: exports.exportToExcel,
+    exportListToExcelBtn: exports.exportListToExcelBtn,
+    exportListToHtmlBtn: exports.exportListToHtmlBtn,
     exportUnifiedExcelBtn: exports.exportUnifiedExcelBtn,
     exportModalExcelBtn: exports.exportModalExcelBtn
   }), [
@@ -632,6 +634,7 @@ export function AppProvider({ children }) {
     handleSwap, handleChainPush,
     updatePlanName, cancelSelection, mutations,
     exports.exportToJSON, loadFromData, exports.exportToHTML, exports.exportToExcel,
+    exports.exportListToExcelBtn, exports.exportListToHtmlBtn,
     exports.exportUnifiedExcelBtn, exports.exportModalExcelBtn
   ]);
 

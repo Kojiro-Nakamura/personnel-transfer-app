@@ -57,7 +57,7 @@ export const saveWorkbook = async (workbook, fileName) => {
 
 export const getBirthFiscalYear = (dateStr) => {
   if (!dateStr) return null;
-  const match = dateStr.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
+  const match = dateStr.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (!match) return null;
   let year = parseInt(match[1], 10);
   const month = parseInt(match[2], 10);
@@ -70,7 +70,7 @@ export const getBirthFiscalYear = (dateStr) => {
 
 export const getHireFiscalYearShort = (dateStr) => {
   if (!dateStr) return '';
-  const match = dateStr.match(/^(\d{4})[-\/\.](\d{1,2})[-\/\.](\d{1,2})/);
+  const match = dateStr.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (!match) return '';
   let year = parseInt(match[1], 10);
   const month = parseInt(match[2], 10);

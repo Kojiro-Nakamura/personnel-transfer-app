@@ -84,6 +84,11 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
     return analyzeChainTransfers(employees, departments, targetYear);
   }, [isOpen, employees, departments, targetYear]);
 
+  const reasonStats = useMemo(() => {
+    if (!isOpen) return [];
+    return generateReasonStats(departments, employees, notes);
+  }, [isOpen, departments, employees, notes]);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
@@ -350,7 +355,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
       const getEmpNo = (emp) => {
         const no = emp.employeeNumber || emp.employeeId || emp['職員番号'] || emp.id || '';
         const str = String(no).trim();
-        return /[a-zA-Z_\-]/.test(str) ? '' : str;
+        return /[a-zA-Z_-]/.test(str) ? '' : str;
       };
 
         let predEmpNo = getEmpNo(pred);
@@ -694,10 +699,6 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
       </div>
     );
   };
-
-  const reasonStats = useMemo(() => {
-    return generateReasonStats(departments, employees, notes);
-  }, [departments, employees, notes]);
 
   const renderReasonTable = () => {
     return (

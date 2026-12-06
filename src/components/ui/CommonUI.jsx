@@ -1,15 +1,8 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef, createContext, useContext } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-  Users, Building2, UserPlus, CornerDownRight, Layers, Award, AlertCircle, 
-  UserMinus, Edit2, Trash2, X, Plus, FolderPlus, Undo, Redo, 
-  FolderOpen, Download, ChevronsRight, Copy, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ChevronDown, ChevronRight, ChevronUp,
-  ChevronsUp, ChevronsDown, Filter, Table, List, FileText, DownloadCloud, MessageSquare, MessageSquareText
-} from 'lucide-react';
-import { useApp, AppProvider } from '../../contexts/AppContext.jsx';
-import { cx, getGradeLevel, isPromotedGrade, getPromotedBgClass, getPromotedBgColorCode, calculateAge, parseJapaneseDate, parseCSVRow, getPairs, getCounts, formatCountText, generateGradeSummary, filterDirects, calcNextSkills, calcOrder, clearPlacement, createMoveProps, downloadFile, traverseOrgTree, getPlacementName } from '../../utils/helpers.js';
-import { GRADE_OPTIONS, STORAGE_KEY, GRADE_LEVELS } from '../../constants/config.js';
-import { INITIAL_DEPARTMENTS, INITIAL_EMPLOYEES } from '../../constants/initialData.js';
+import { MessageSquare, MessageSquareText } from 'lucide-react';
+import { useApp } from '../../contexts/AppContext.jsx';
+import { cx } from '../../utils/helpers.js';
 
 
 export const CommentButton = ({ targetId, theme = 'light', tooltipPos = 'right', hoverClass = 'group-hover/row:opacity-100', isHovered = false }) => {

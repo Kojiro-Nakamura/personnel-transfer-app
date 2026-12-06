@@ -29,7 +29,7 @@ export const useSingleInstance = () => {
           setStatus('blocked');
 
           // 先行タブが閉じられるのをバックグラウンドで待機
-          navigator.locks.request(LOCK_NAME, async (grantedLock) => {
+          navigator.locks.request(LOCK_NAME, async (_grantedLock) => {
             if (!isMounted) return;
             // 先行タブが閉じられたのでロックを取得完了
             setIsPrimaryClosed(true);

@@ -1,6 +1,6 @@
-import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountText, formatCountTransition, generateGradeSummary, isPromotedGrade, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, getEraSuffix, getEraSuffixForDate, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber, sortEmployeeList } from '../helpers.js';
-import { GRADE_LEVELS, GRADE_OPTIONS } from '../../constants/config.js';
-import { defaultFont, headerFont, borderStyle, thickBorderStyle, grayBorderStyle, grayThickBorderStyle, getCellBorders, getBirthFiscalYear, getHireFiscalYearShort, getEraYearOnly } from './excelHelpers.js';
+import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountTransition, generateGradeSummary, isPromotedGrade, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber } from '../helpers.js';
+import { GRADE_LEVELS } from '../../constants/config.js';
+import { defaultFont, headerFont, thickBorderStyle, getCellBorders } from './excelHelpers.js';
 
 // --- 人事異動案（Excel）出力 ---
 export const addPlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, showCount = true) => {
@@ -10,10 +10,6 @@ export const addPlanSheet = (workbook, sheetName, fileName, targetYear, departme
     if (e.history) e.history.forEach(h => allHistoryYears.add(h.year));
   });
   const historyYears = Array.from(allHistoryYears).sort((a, b) => a - b);
-
-  const getEraSuffixLocal = (yearStr) => {
-    return getEraSuffix(yearStr);
-  };
   
   const formatWithEra = (dateStr, birthDateStr = null) => {
     let res = formatPromoDateWithEra(String(dateStr));
@@ -27,20 +23,6 @@ export const addPlanSheet = (workbook, sheetName, fileName, targetYear, departme
     }
     return res;
   };
-
-  const getStandardYears = (gradeName) => {
-    if (gradeName === '係長級(主査)') return 5;
-    if (gradeName === '補佐級I(主任)') return 3;
-    if (gradeName === '補佐級II(班長)') return 3;
-    if (gradeName === '補佐級III(補佐兼班長)') return 3;
-    if (gradeName === '課長級') return 3;
-    if (gradeName === '所属長級') return 3;
-    if (gradeName === '次長級') return 2;
-    if (gradeName === '部長級') return 2;
-    return 0;
-  };
-  
-  const getFastBgColorCode = () => '#fecaca'; // rose-200
 
 
   const ws = workbook.addWorksheet(sheetName, {
@@ -409,7 +391,6 @@ export const addPlanSheet = (workbook, sheetName, fileName, targetYear, departme
       rowVals.push(hireStr);
 
       const pKeys = ['hireDate', 'promoYearChief', 'promoYearAssistant1', 'promoYearAssistant2', 'promoYearAssistant3', 'promoYearSecHead', 'promoYearDivHead', 'promoYearDeputyHead', 'promoYearDeptHead'];
-      const gradeList = ['', '係長級(主査)', '補佐級I(主任)', '補佐級II(班長)', '補佐級III(補佐兼班長)', '課長級', '所属長級', '次長級', '部長級'];
       const gradeToPromoKey = { "部長級": "promoYearDeptHead", "次長級": "promoYearDeputyHead", "所属長級": "promoYearDivHead", "課長級": "promoYearSecHead", "補佐級III(補佐兼班長)": "promoYearAssistant3", "補佐級II(班長)": "promoYearAssistant2", "補佐級I(主任)": "promoYearAssistant1", "係長級(主査)": "promoYearChief" };
       
       const promoYearMap = {};

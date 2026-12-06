@@ -1,4 +1,3 @@
-import ExcelJS from 'exceljs';
 import { GRADE_LEVELS } from '../constants/config.js';
 import { addReasonSheet } from './exportReasonSheet.js';
 import { saveWorkbook } from './excel/excelHelpers.js';
@@ -9,6 +8,11 @@ import { addListSheet } from './excel/listSheet.js';
 import { addBirthYearSheet } from './excel/birthYearSheet.js';
 import { addNextYearAllocationSheet } from './excel/nextYearAllocationSheet.js';
 import { addDeptAllocationSheet } from './excel/deptAllocationSheet.js';
+
+const loadExcelJS = async () => {
+  const mod = await import('exceljs');
+  return mod.default || mod;
+};
 
 export {
   saveWorkbook,
@@ -22,6 +26,7 @@ export {
 };
 
 export const exportPlanToExcel = async (fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, showCount = true) => {
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   const baseTitle = String(fileName || '').replace(/\.xlsx$/i, '').replace(/[(\uff08][^)\uff09]*以上[)\uff09]$/, '');
 
@@ -58,6 +63,7 @@ export const exportPlanToExcel = async (fileName, targetYear, departments, deptM
 };
 
 export const exportListToExcel = async (fileName, targetYear, employees, departments) => {
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   const currEra = `R${targetYear - 2019}`;
   const nextEra = `R${targetYear - 2018}`;
@@ -68,6 +74,7 @@ export const exportListToExcel = async (fileName, targetYear, employees, departm
 };
 
 export const exportUnifiedExcel = async (fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, showCount = true) => {
+  const ExcelJS = await loadExcelJS();
   const workbook = new ExcelJS.Workbook();
   const currEra = `R${targetYear - 2019}`;
   const nextEra = `R${targetYear - 2018}`;

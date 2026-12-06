@@ -1,8 +1,6 @@
-import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountText, generateGradeSummary, isPromotedGrade, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, getEraSuffix, getEraSuffixForDate, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber, sortEmployeeList } from '../helpers.js';
-import { GRADE_LEVELS, GRADE_OPTIONS } from '../../constants/config.js';
-import { defaultFont, headerFont, borderStyle, thickBorderStyle, grayBorderStyle, grayThickBorderStyle, getCellBorders, getBirthFiscalYear, getHireFiscalYearShort, getEraYearOnly } from './excelHelpers.js';
+import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, generateGradeSummary, isTempRemark, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber } from '../helpers.js';
 
-export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, showCount = true) => {
+export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, _showCount = true) => {
   const allHistoryYears = new Set();
   allHistoryYears.add(targetYear);
   employees.forEach(emp => {
@@ -27,12 +25,6 @@ export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYea
       }
     }
     return res;
-  };
-
-  const getEraSuffixLocal = (yearStr) => {
-    const y = parseInt(yearStr);
-    if (isNaN(y)) return '';
-    return `(R${y - 2018})`;
   };
 
   const ws = workbook.addWorksheet(sheetName, {
@@ -293,7 +285,7 @@ export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYea
       return groupObj.direct.current;
     };
 
-    const processEmps = (emps, groupName, postName, isPost, currentGroupId) => {
+    const processEmps = (emps, groupName, postName, _isPost, _currentGroupId) => {
       let filteredEmps = emps;
       if (filterLevel > 0) {
         filteredEmps = emps.filter(emp => {
@@ -306,65 +298,6 @@ export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYea
 
       if (filteredEmps.length === 0) {
         return; // 不要な空白行を挿入しない
-        const row = ws.getRow(currentRowIndex);
-        row.height = 13.20;
-        const vals = new Array(totalCols).fill('');
-        vals[0] = (!dNamePrinted) ? dept.name : ''; dNamePrinted = true;
-        vals[1] = groupName || '';
-        vals[2] = postName || '';
-        row.values = vals;
-        
-  for (let c = 1; c <= totalCols; c++) {
-          const cell = row.getCell(c);
-          const isNewDeptRow = (ws.getCell(cell.row, 1).value !== '' && ws.getCell(cell.row, 1).value !== null);
-          const isNewGroupRow = (ws.getCell(cell.row, 2).value !== '' && ws.getCell(cell.row, 2).value !== null);
-          
-          let topStyle = isNewDeptRow ? 'medium' : 'thin';
-          let bottomStyle = 'thin';
-
-          if (c === 1) {
-             if (isNewDeptRow) {
-                 topStyle = 'medium';
-             } else if (isNewGroupRow && typeof isFirstGroupOfDept !== 'undefined' && isFirstGroupOfDept) {
-                 topStyle = 'thin';
-             } else {
-                 topStyle = null;
-             }
-             bottomStyle = null;
-          } else if (c === 2) {
-             if (isNewDeptRow) {
-                 topStyle = 'medium';
-             } else if (isNewGroupRow) {
-                 topStyle = 'thin';
-             } else {
-                 topStyle = null;
-             }
-             bottomStyle = null;
-          } else if (c === 18) {
-             topStyle = null;
-             bottomStyle = null;
-          }
-
-          const isLeftEdge = [1, 4, 11, 19, 22, 30, 40].includes(c);
-    const isRightEdge = [3, 9, 17, 21, 29, 39, totalCols].includes(c);
-          let cBorder = { left: { style: isLeftEdge ? 'medium' : 'thin' }, right: { style: isRightEdge ? 'medium' : 'thin' } };
-          if (topStyle) cBorder.top = { style: topStyle };
-          if (bottomStyle) cBorder.bottom = { style: bottomStyle };
-          cell.border = cBorder;
-          const isNoShrink = (c === 28 || c === 29);
-          const alignStr = isNoShrink ? 'left' : 'center';
-          cell.alignment = { vertical: 'middle', horizontal: alignStr, shrinkToFit: !isNoShrink, wrapText: false };
-          cell.font = { name: 'BIZ UDPゴシック', size: 9 };
-          if (c === 22 && cell.value !== null && cell.value !== undefined && cell.value.toString().trim() !== '') {
-            const num = Number(cell.value);
-            if (!isNaN(num)) {
-              cell.value = num;
-              cell.numFmt = '[$-411]000000';
-            }
-          }
-        }
-        currentRowIndex++;
-        return;
       }
 
       filteredEmps.forEach((emp, idx) => {
@@ -461,7 +394,6 @@ export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYea
           vals[29] = hireStr;
           
           const pKeys = ['hireDate', 'promoYearChief', 'promoYearAssistant1', 'promoYearAssistant2', 'promoYearAssistant3', 'promoYearSecHead', 'promoYearDivHead', 'promoYearDeputyHead', 'promoYearDeptHead'];
-          const gradeList = ['', '係長級(主査)', '補佐級I(主任)', '補佐級II(班長)', '補佐級III(補佐兼班長)', '課長級', '所属長級', '次長級', '部長級'];
           for (let pi = 1; pi < pKeys.length; pi++) {
             let pStr = '';
             const key = pKeys[pi];
@@ -806,7 +738,6 @@ export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYea
           v[29] = hireStr;
           
           const pKeys = ['hireDate', 'promoYearChief', 'promoYearAssistant1', 'promoYearAssistant2', 'promoYearAssistant3', 'promoYearSecHead', 'promoYearDivHead', 'promoYearDeputyHead', 'promoYearDeptHead'];
-          const gradeList = ['', '係長級(主査)', '補佐級I(主任)', '補佐級II(班長)', '補佐級III(補佐兼班長)', '課長級', '所属長級', '次長級', '部長級'];
           for (let pi = 1; pi < pKeys.length; pi++) {
             let pStr = '';
             const key = pKeys[pi];

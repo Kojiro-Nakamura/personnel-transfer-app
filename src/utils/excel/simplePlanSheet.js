@@ -1,6 +1,5 @@
-import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountText, formatCountTransition, generateGradeSummary, isPromotedGrade, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, getEraSuffix, getEraSuffixForDate, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber, sortEmployeeList } from '../helpers.js';
-import { GRADE_LEVELS, GRADE_OPTIONS } from '../../constants/config.js';
-import { defaultFont, headerFont, borderStyle, thickBorderStyle, grayBorderStyle, grayThickBorderStyle, getCellBorders, getBirthFiscalYear, getHireFiscalYearShort, getEraYearOnly } from './excelHelpers.js';
+import { getGradeLevel, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountTransition, generateGradeSummary, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan } from '../helpers.js';
+import { getCellBorders } from './excelHelpers.js';
 
 export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, showCount = true) => {
   const allHistoryYears = new Set();
@@ -43,10 +42,6 @@ export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, de
     pageSetup: { paperSize: 8, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.1, footer: 0.1 } }
   });
   ws.pageSetup.printTitlesRow = '1:6';
-
-  const fillSlate = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCBD5E1' } };
-  const fillAmber = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE68A' } };
-  const fillBlue = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBFDBFE' } };
 
   ws.getRow(1).values = [fileName];
   ws.getRow(1).font = { name: 'BIZ UDPゴシック', bold: true, size: 12, color: { argb: 'FF1E293B' } };
@@ -321,7 +316,6 @@ export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, de
       rowVals[12] = nAgeVal !== '' ? Number(nAgeVal) : '';
     }
 
-    const isRetained = currEmp && nextEmp && currEmp.id === nextEmp.id;
     if (post && post.isAbolished) {
       rowVals[8] = ''; rowVals[9] = '後任なし'; rowVals[10] = ''; rowVals[11] = ''; rowVals[12] = '';
     }
@@ -366,14 +360,12 @@ export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, de
       if (extEmp.promoYearDeputyHead) promoYearMap[parseInt(extEmp.promoYearDeputyHead)] = "次長級";
       if (extEmp.promoYearDeptHead) promoYearMap[parseInt(extEmp.promoYearDeptHead)] = "部長級";
 
-      let isPromotedThisYear = false;
       for (let idx = 1; idx < pKeys.length; idx++) {
         const key = pKeys[idx];
         let cellVal = extEmp[key] || '';
         let isNextPromo = false;
         if (getGradeLevel(extEmp.nextGrade) > getGradeLevel(extEmp.currentGrade) && gradeToPromoKey[extEmp.nextGrade] === key) {
            isNextPromo = true;
-           isPromotedThisYear = true;
            cellVal = targetYear + '-04-01';
         }
         
@@ -489,13 +481,6 @@ export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, de
       currEmp.groupId !== currEmp.currentGroupId ||
       currEmp.postId !== currEmp.currentPostId ||
       currEmp.groupPostId !== currEmp.currentGroupPostId
-    ) : false;
-
-    const isNextTransferred = nextEmp ? (
-      nextEmp.departmentId !== nextEmp.currentDeptId ||
-      nextEmp.groupId !== nextEmp.currentGroupId ||
-      nextEmp.postId !== nextEmp.currentPostId ||
-      nextEmp.groupPostId !== nextEmp.currentGroupPostId
     ) : false;
 
     let remarkStr = nextEmp ? (nextEmp.nextEmploymentType || '') : '';

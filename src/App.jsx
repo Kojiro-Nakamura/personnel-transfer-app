@@ -1,32 +1,24 @@
 import { getSnapshots, deleteSnapshot } from './utils/indexedDB.js';
-import React, { useState, useMemo, useEffect, useCallback, useRef, createContext, useContext } from 'react';
-import { 
-  Users, Building2, UserPlus, CornerDownRight, Layers, Award, AlertCircle, AlertTriangle,
-  UserMinus, Edit2, Trash2, X, Plus, FolderPlus, Undo, Redo, 
-  FolderOpen, Download, ChevronsRight, Copy, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ChevronDown, ChevronRight, ChevronUp,
-  ChevronsUp, ChevronsDown, Filter, Table, List, FileText, DownloadCloud, MessageSquare, MessageSquareText, FileCode, GitMerge, Maximize, TrendingUp
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import {
+  Users, AlertTriangle, X, Undo, Redo,
+  FolderOpen, Download, Copy, ZoomIn, ZoomOut, Edit2,
+  ChevronsUp, ChevronsDown, Filter, Table, FileText, DownloadCloud, GitMerge, Maximize, TrendingUp
 } from 'lucide-react';
-import { generateAndDownloadHTML } from './utils/exportHtml.js';
-import { exportListToExcel, exportUnifiedExcel } from './utils/exportExcel.js';
 import { useApp, AppProvider } from './contexts/AppContext.jsx';
-import { cx, getGradeLevel, isPromotedGrade, getPromotedBgClass, getPromotedBgColorCode, getRemarkBgClass, calculateAge, parseJapaneseDate, parseCSVRow, getPairs, getCounts, formatCountText, generateGradeSummary, filterDirects, calcNextSkills, calcOrder, clearPlacement, createMoveProps, downloadFile, traverseOrgTree, getPlacementName, getEraFormattedYear } from './utils/helpers.js';
-import { GRADE_OPTIONS, STORAGE_KEY, GRADE_LEVELS } from './constants/config.js';
-import { INITIAL_DEPARTMENTS, INITIAL_EMPLOYEES } from './constants/initialData.js';
+import { cx, getPromotedBgColorCode, getRemarkBgClass, calculateAge, generateGradeSummary, getEraFormattedYear } from './utils/helpers.js';
+import { GRADE_OPTIONS, GRADE_LEVELS } from './constants/config.js';
 import { APP_VERSION } from './constants/version.js';
 import { validateEmployees, autoFixEmployees } from './utils/validation.js';
-
-
-import { CommentButton, FormInput, FormInputWithList, FormSelect, PlacementSelector } from './components/ui/CommonUI.jsx';
-import { EmployeeCell, EmployeeRow, EmployeeFormSection, EmployeeModal } from './components/employee/EmployeeComponents.jsx';
-import { AddSlotRow, DepartmentBlock } from './components/department/DepartmentComponents.jsx';
-import { SidebarCard, AppSidebar } from './components/layout/AppSidebar.jsx';
+import { EmployeeModal } from './components/employee/EmployeeComponents.jsx';
+import { DepartmentBlock } from './components/department/DepartmentComponents.jsx';
+import { AppSidebar } from './components/layout/AppSidebar.jsx';
 import { DepartmentJumpMenu } from './components/layout/DepartmentJumpMenu.jsx';
 import { NoteEditModal, EmployeeSelectModal, FileSaveModal, FileOpenModal, NameEditModal, DeleteConfirmModal, TitleChangeConfirmModal, BulkEditModal } from './components/modals/Modals.jsx';
 import { ValidationModal } from './components/modals/ValidationModal.jsx';
 import { PartialImportConfirmModal } from './components/modals/PartialImportConfirmModal.jsx';
 import { ChainTransferModal } from './components/modals/ChainTransferModal.jsx';
 import { RecruitmentSimulatorModal } from './components/modals/RecruitmentSimulatorModal.jsx';
-import { NewWindowPortal } from './components/common/NewWindowPortal.jsx';
 import { ContextMenu } from './components/ui/ContextMenu.jsx';
 import { useSingleInstance } from './hooks/useSingleInstance.js';
 import { DuplicateTabBlocker } from './components/common/DuplicateTabBlocker.jsx';
@@ -38,7 +30,7 @@ export const AppContent = () => {
     undo, redo, canUndo, canRedo, handleRollOver, activePlanId, plans, openModal, mutations, modals, closeModal, 
     targetYear, setTargetYear, switchPlan, duplicatePlan, deletePlan, updatePlanName, collapsedDepts, expandDept, expandAll, collapseAll, 
     hasUnsavedChanges, markDirty, storageError, clearStorageError,
-    exportToJSON, exportToHTML, exportToExcel, exportUnifiedExcelBtn, exportModalExcelBtn, loadJSON, loadFromData, handleCellClick, handleAssign, notes,
+    exportToJSON, exportToHTML, exportToExcel, exportListToExcelBtn, exportListToHtmlBtn, exportModalExcelBtn, loadJSON, loadFromData, handleAssign, notes,
     contextMenu, closeContextMenu, hoverStore
   } = app;
   
@@ -478,9 +470,6 @@ export const AppContent = () => {
         const ys = selEmp.currentYears;
         const sk = (selEmp.currentSkills || []).join('、');
         const yd = sk ? `${ys}年(${sk})` : `${ys}年`;
-        const noteText = selEmp.currentEmploymentType;
-        const dispTitle = selEmp.currentTitle || '新採';
-        const dispGrade = selEmp.currentGrade;
         const dispAge = calculateAge(selEmp.birthDate, targetYear - 1);
 
         const nextYs = selEmp.nextYears;
@@ -514,34 +503,6 @@ export const AppContent = () => {
            }
         }
 
-        const hireY = selEmp.hireDate ? parseInt(String(selEmp.hireDate).substring(0, 4)) : null;
-        const timeline = [];
-        if (hireY) {
-          const milestones = [
-            { label: '主査', year: selEmp.promoYearChief },
-            { label: '主任', year: selEmp.promoYearAssistant1 },
-            { label: '班長', year: selEmp.promoYearAssistant2 },
-            { label: '補佐III', year: selEmp.promoYearAssistant3 },
-            { label: '課長', year: selEmp.promoYearSecHead },
-            { label: '所属長', year: selEmp.promoYearDivHead },
-            { label: '次長', year: selEmp.promoYearDeputyHead },
-            { label: '部長', year: selEmp.promoYearDeptHead },
-          ].filter(m => m.year && !isNaN(parseInt(m.year))).sort((a, b) => parseInt(a.year) - parseInt(b.year));
-          
-          let prevY = hireY;
-          let prevLabel = '採用';
-          
-          if (milestones.length > 0) {
-            timeline.push({ label: '採用', isNode: true });
-            milestones.forEach(m => {
-              const y = parseInt(m.year);
-              const diff = y - prevY;
-              timeline.push({ label: diff + '年', isNode: false });
-              timeline.push({ label: m.label, isNode: true });
-              prevY = y;
-            });
-          }
-        }
 
         
         const pickingGuideText =
@@ -703,8 +664,8 @@ export const AppContent = () => {
             else exportToHTML(fileName, showCount); 
           } 
           else if (modals.saveFile.data.type === 'list') { 
-            if (format === 'excel') exportListToExcel(fileName, targetYear, employees, departments); 
-            else generateAndDownloadHTML(employees, departments, targetYear, fileName); 
+            if (format === 'excel') exportListToExcelBtn(fileName); 
+            else exportListToHtmlBtn(fileName); 
           } 
         }} 
       />

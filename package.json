@@ -1,13 +1,13 @@
 {
   "name": "temp-app",
   "private": true,
-  "version": "1.7.2",
+  "version": "1.7.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "bump-version": "node scripts/bump-version.js",
-    "lint": "oxlint",
+    "lint": "oxlint src scripts",
     "preview": "vite preview"
   },
   "dependencies": {

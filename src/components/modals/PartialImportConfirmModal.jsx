@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { cx } from '../../utils/helpers.js';
 
 export const PartialImportConfirmModal = ({ isOpen, onClose, onConfirm, updates = [] }) => {

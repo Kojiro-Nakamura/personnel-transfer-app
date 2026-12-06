@@ -1,17 +1,8 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef, createContext, useContext } from 'react';
-import { 
-  Users, Building2, UserPlus, CornerDownRight, Layers, Award, AlertCircle, 
-  UserMinus, Edit2, Trash2, X, Plus, FolderPlus, Undo, Redo, 
-  FolderOpen, Download, ChevronsRight, Copy, ZoomIn, ZoomOut, ArrowUp, ArrowDown, ChevronDown, ChevronRight, ChevronUp,
-  ChevronsUp, ChevronsDown, Filter, Table, List, FileText, DownloadCloud, MessageSquare, MessageSquareText, Search
-} from 'lucide-react';
-import { useApp, AppProvider, useIsEmpHovered } from '../../contexts/AppContext.jsx';
-import { cx, getGradeLevel, isPromotedGrade, getPromotedBgClass, getPromotedBgColorCode, isTempRemark, calculateAge, parseJapaneseDate, parseCSVRow, getPairs, getCounts, formatCountText, generateGradeSummary, filterDirects, calcNextSkills, calcOrder, clearPlacement, createMoveProps, downloadFile, traverseOrgTree, getPlacementName } from '../../utils/helpers.js';
-import { GRADE_OPTIONS, STORAGE_KEY, GRADE_LEVELS } from '../../constants/config.js';
-import { INITIAL_DEPARTMENTS, INITIAL_EMPLOYEES } from '../../constants/initialData.js';
-
-
-import { EmployeeCell } from '../employee/EmployeeComponents.jsx';
+import { useState, useMemo } from 'react';
+import { AlertCircle, UserMinus, Edit2, X, ArrowUp, ArrowDown, Search } from 'lucide-react';
+import { useApp, useIsEmpHovered } from '../../contexts/AppContext.jsx';
+import { cx, getGradeLevel, getPromotedBgColorCode, isTempRemark, calculateAge, getPlacementName } from '../../utils/helpers.js';
+import { GRADE_OPTIONS } from '../../constants/config.js';
 import { CommentButton, EmployeeInfoBadge } from '../ui/CommonUI.jsx';
 export const SidebarCard = ({ emp, isRetired, onClick, onMoveUp, onMoveDown }) => {
   const { selectedEmp, isPickingMode, pickingActionMode, hoverStore, targetYear, openModal, mutations } = useApp();

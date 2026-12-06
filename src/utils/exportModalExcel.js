@@ -1,4 +1,3 @@
-import ExcelJS from 'exceljs';
 import { analyzeChainTransfers, getReason, toReiwa, chunkArray } from './chainTransferParser.js';
 import { getEmpCurrentYears, getFormattedNameWithPrefix, buildDeptMap, traverseOrgTree } from './helpers.js';
 import { saveWorkbook } from './exportExcel.js';
@@ -828,6 +827,8 @@ const addModalChainSheet = (workbook, sheetName, chains, movesByFromPost, movesB
 };
 
 export const exportModalExcel = async (fileName, targetYear, employees, departments, notes = []) => {
+  const mod = await import('exceljs');
+  const ExcelJS = mod.default || mod;
   const workbook = new ExcelJS.Workbook();
   const data = analyzeChainTransfers(employees, departments, targetYear);
   const { chains, movesByToPost, movesByFromPost, moves, retentions } = data;

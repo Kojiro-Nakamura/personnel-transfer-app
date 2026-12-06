@@ -1,19 +1,4 @@
-import { getGradeLevel, getEraFormattedYear, calculateAge, getPlacementName, getPromotedBgColorCode, generateGradeSummary, calculateServiceYears, getEmpCurrentYears, getEraSuffix, getEraSuffixForDate, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, sortEmployeeList } from './helpers.js';
-
-const getBorderHexColor = (grade) => {
-  switch (grade) {
-    case "部長級": return "#c084fc";
-    case "次長級": return "#f87171";
-    case "所属長級": return "#fb923c";
-    case "課長級": return "#facc15";
-    case "補佐級III(補佐兼班長)": return "#38bdf8";
-    case "補佐級II(班長)": return "#34d399";
-    case "補佐級I(主任)": return "#f472b6";
-    case "係長級(主査)": return "#94a3b8";
-    case "一般": return "#a5b4fc";
-    default: return "#cbd5e1";
-  }
-};
+import { getEraFormattedYear, calculateAge, getPromotedBgColorCode, generateGradeSummary, calculateServiceYears, getEmpCurrentYears, formatServiceYearsText, formatDateForDisplay, sortEmployeeList } from './helpers.js';
 
 export const generateAndDownloadHTML = (employees, departments, targetYear, fileName) => {
   const currentEraShort = getEraFormattedYear(targetYear - 1).split('(')[1].replace(')', '');
@@ -24,10 +9,6 @@ export const generateAndDownloadHTML = (employees, departments, targetYear, file
     if (e.history) e.history.forEach(h => yearsSet.add(h.year));
   });
   const historyYears = Array.from(yearsSet).sort((a, b) => a - b);
-
-  const getEraSuffixLocal = (y) => {
-    return getEraSuffix(y);
-  };
 
   const formatWithEra = (dateStr) => {
     if (!dateStr) return '';
@@ -46,17 +27,6 @@ export const generateAndDownloadHTML = (employees, departments, targetYear, file
       return era ? `${cleanStr}${era}` : cleanStr;
     }
     return cleanStr;
-  };
-
-  const gradeToPromoKey = {
-    '主任級': 'promoYearChief',
-    '主査級（１）': 'promoYearAssistant1',
-    '主査級（２）': 'promoYearAssistant2',
-    '主査級（３）': 'promoYearAssistant3',
-    '課長級': 'promoYearSecHead',
-    '所属長級': 'promoYearDivHead',
-    '次長級': 'promoYearDeputyHead',
-    '部長級': 'promoYearDeptHead'
   };
 
 
@@ -449,11 +419,6 @@ ${summaryHtml}
       const renderPromo = (key) => {
         let isNextPromo = false;
         let cellVal = emp[key] || '';
-        let targetGrade = '';
-        const pKeys = ['hireDate', 'promoYearChief', 'promoYearAssistant1', 'promoYearAssistant2', 'promoYearAssistant3', 'promoYearSecHead', 'promoYearDivHead', 'promoYearDeputyHead', 'promoYearDeptHead'];
-        const gradeList = ['', '係長級(主査)', '補佐級I(主任)', '補佐級II(班長)', '補佐級III(補佐兼班長)', '課長級', '所属長級', '次長級', '部長級'];
-        const idx = pKeys.indexOf(key);
-        if (idx > 0) targetGrade = gradeList[idx];
 
         if (getGradeLevel(emp.nextGrade) > getGradeLevel(emp.currentGrade) && gradeToPromoKey[emp.nextGrade] === key) {
            isNextPromo = true;

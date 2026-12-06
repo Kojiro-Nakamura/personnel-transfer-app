@@ -1,11 +1,9 @@
-import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountText, generateGradeSummary, isPromotedGrade, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, getEraSuffix, getEraSuffixForDate, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber, sortEmployeeList } from '../helpers.js';
-import { GRADE_LEVELS, GRADE_OPTIONS } from '../../constants/config.js';
-import { defaultFont, headerFont, borderStyle, thickBorderStyle, grayBorderStyle, grayThickBorderStyle, getCellBorders, getBirthFiscalYear, getHireFiscalYearShort, getEraYearOnly } from './excelHelpers.js';
+import { getPromotedBgColorCode } from '../helpers.js';
+import { getBirthFiscalYear, getHireFiscalYearShort, getEraYearOnly } from './excelHelpers.js';
 
 export const addBirthYearSheet = (workbook, sheetName, targetYear, employees, departments, isNextYear = false) => {
   const ws = workbook.addWorksheet(sheetName, {
     pageSetup: { paperSize: 9, orientation: 'landscape', horizontalCentered: true, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: { left: 0.2, right: 0.2, top: 0.8, bottom: 0.3, header: 0.1, footer: 0.1 } },
-    views: [{ showGridLines: false }],
     views: [{ showGridLines: false }]
   });
 
@@ -65,8 +63,6 @@ export const addBirthYearSheet = (workbook, sheetName, targetYear, employees, de
   // Sort each group (退職者は同一生年グループの下部に配置)
   Object.values(grouped).forEach(arr => {
     arr.sort((a, b) => {
-      const isRetA = isNextYear && (a.departmentId === 'retired' || (deptMap.get(a.departmentId)?.name || '').includes('退職'));
-      const isRetB = isNextYear && (b.departmentId === 'retired' || (deptMap.get(b.departmentId)?.name || '').includes('退職'));
       // Keep natural hireDate / birthDate sort order
       if (a.hireDate !== b.hireDate) return (a.hireDate || '') > (b.hireDate || '') ? 1 : -1;
       return (a.birthDate || '') > (b.birthDate || '') ? 1 : -1;
