@@ -940,22 +940,37 @@ export function buildPlanStandaloneHtml({
       background: #fff;
     }
 
-    /* 14 columns matching Excel simplePlanSheet (A..N) */
+    /* Clean 12-column standard layout by default (wish/special columns shown only when toggled ON) */
     table.simple-pc-table col.c-dept   { width: 14.5%; }
-    table.simple-pc-table col.c-desire { width: 2.2%; }
-    table.simple-pc-table col.c-spec   { width: 2.2%; }
-    table.simple-pc-table col.c-title  { width: 7.4%; }
-    table.simple-pc-table col.c-name   { width: 9.8%; }
-    table.simple-pc-table col.c-grade  { width: 2.8%; }
-    table.simple-pc-table col.c-years  { width: 5.5%; }
-    table.simple-pc-table col.c-age    { width: 3.1%; }
-    table.simple-pc-table col.c-remark { width: 23.9%; }
+    table.simple-pc-table col.c-desire,
+    table.simple-pc-table col.c-spec   { display: none; }
+    table.simple-pc-table col.c-title  { width: 9.0%; }
+    table.simple-pc-table col.c-name   { width: 10.5%; }
+    table.simple-pc-table col.c-grade  { width: 3.2%; }
+    table.simple-pc-table col.c-years  { width: 6.3%; }
+    table.simple-pc-table col.c-age    { width: 4.0%; }
+    table.simple-pc-table col.c-remark { width: 19.5%; }
 
-    /* Optional wide wish/special columns */
+    table.simple-pc-table .wish-col {
+      display: none;
+    }
+
+    /* When 希望・事情 toggle is ON, show both columns with readable widths */
+    body.show-wish-text table.simple-pc-table col.c-desire,
+    body.show-wish-text table.simple-pc-table col.c-spec {
+      display: table-column;
+      width: 6.5%;
+    }
+    body.show-wish-text table.simple-pc-table .wish-col {
+      display: table-cell;
+    }
     body.show-wish-text table.simple-pc-table col.c-dept   { width: 12.5%; }
-    body.show-wish-text table.simple-pc-table col.c-desire { width: 7.0%; }
-    body.show-wish-text table.simple-pc-table col.c-spec   { width: 7.0%; }
-    body.show-wish-text table.simple-pc-table col.c-remark { width: 16.3%; }
+    body.show-wish-text table.simple-pc-table col.c-title  { width: 8.0%; }
+    body.show-wish-text table.simple-pc-table col.c-name   { width: 9.5%; }
+    body.show-wish-text table.simple-pc-table col.c-grade  { width: 3.0%; }
+    body.show-wish-text table.simple-pc-table col.c-years  { width: 5.5%; }
+    body.show-wish-text table.simple-pc-table col.c-age    { width: 3.8%; }
+    body.show-wish-text table.simple-pc-table col.c-remark { width: 14.9%; }
 
     table.simple-pc-table thead {
       position: sticky;
@@ -987,7 +1002,7 @@ export function buildPlanStandaloneHtml({
       text-align: center;
       color: #0f172a;
       border-top: none;
-      padding: 5px 3px;
+      padding: 5px 2px;
     }
 
     table.simple-pc-table thead tr.r-top th {
@@ -1000,7 +1015,7 @@ export function buildPlanStandaloneHtml({
     }
 
     table.simple-pc-table th.bg-dept   { background: var(--hdr-slate); border-right: 2px solid var(--border-med); }
-    table.simple-pc-table th.bg-orange { background: var(--hdr-orange); font-size: 10px; line-height: 1.1; white-space: normal; padding: 2px 1px; }
+    table.simple-pc-table th.bg-orange { background: var(--hdr-orange); font-size: 10.5px; line-height: 1.15; white-space: normal; padding: 3px 2px; }
     table.simple-pc-table th.bg-amber  { background: var(--hdr-amber); }
     table.simple-pc-table th.bg-blue   { background: var(--hdr-blue); }
 
@@ -1541,8 +1556,8 @@ export function buildPlanStandaloneHtml({
 
             <div class="segmented" role="group" aria-label="表示切替">
               <button type="button" data-view-btn="auto" class="active" title="画面幅に応じて自動最適化">自動</button>
-              <button type="button" data-view-btn="pc" title="PC向け14列簡易表">14列表</button>
-              <button type="button" data-view-btn="mobile" title="スマホ向け10列スリム表">スリム表</button>
+              <button type="button" data-view-btn="pc" title="PC向け標準表（部署列・備考列あり）">標準</button>
+              <button type="button" data-view-btn="mobile" title="スマホ向けコンパクト表（横スクロール不要）">コンパクト</button>
             </div>
 
             <div class="segmented" role="group" aria-label="印刷向き">
@@ -1564,8 +1579,8 @@ export function buildPlanStandaloneHtml({
           <button type="button" id="toggleSubRowBtnMob" class="btn-chip active">備考行</button>
           <div class="segmented" role="group" aria-label="表示切替">
             <button type="button" data-view-btn="auto" class="active">自動</button>
-            <button type="button" data-view-btn="mobile">スリム</button>
-            <button type="button" data-view-btn="pc">14列表</button>
+            <button type="button" data-view-btn="mobile">コンパクト</button>
+            <button type="button" data-view-btn="pc">標準</button>
           </div>
           <div class="segmented" role="group" aria-label="印刷向き">
             <button type="button" data-orient-btn="portrait" class="active">A4縦</button>
@@ -1749,12 +1764,12 @@ export function buildPlanStandaloneHtml({
 
         syncSummaryUI();
 
-        // PC Table Header (Excel Simple 14 columns)
+        // PC Table Header (Excel Simple Design)
         document.getElementById('pcThead').innerHTML =
           '<tr class="r-top">' +
             '<th rowspan="2" class="bg-dept">部署名</th>' +
-            '<th rowspan="2" class="bg-orange" title="配属希望">配属<br>希望</th>' +
-            '<th rowspan="2" class="bg-orange" title="特殊事情">特殊<br>事情</th>' +
+            '<th rowspan="2" class="bg-orange wish-col" title="配属希望">配属希望</th>' +
+            '<th rowspan="2" class="bg-orange wish-col" title="特殊事情">特殊事情</th>' +
             '<th colspan="5" class="bg-amber b-right-med">今年度（' + esc(PAYLOAD.currEraFull) + '）</th>' +
             '<th colspan="6" class="bg-blue">来年度（' + esc(PAYLOAD.nextEraFull) + '）</th>' +
           '</tr>' +
@@ -1907,8 +1922,8 @@ export function buildPlanStandaloneHtml({
           var nPromoStyle = (!r.isRetiredRow && n && n.promoColor) ? ' style="background-color:' + esc(n.promoColor) + ';"' : '';
           var nTempCls = (n && n.isTemp) ? ' fill-temp' : '';
 
-          var wishDisp = r.desired ? (state.showWishText ? esc(r.desired) : '〇') : '';
-          var specDisp = r.special ? (state.showWishText ? esc(r.special) : '●') : '';
+          var wishDisp = r.desired ? esc(r.desired) : '';
+          var specDisp = r.special ? esc(r.special) : '';
 
           var nextTitleVal = r.isAbolished ? '' : (n ? n.title : '');
           var nextNameVal = r.isAbolished ? '後任なし' : (n ? n.name : '');
@@ -1922,8 +1937,8 @@ export function buildPlanStandaloneHtml({
           html.push(
             '<tr' + (trClasses.length ? ' class="' + trClasses.join(' ') + '"' : '') + anchorAttr + '>' +
               '<td class="dept-col' + deptExtraCls + '" title="' + esc((dMeta ? dMeta.name : '') + (gMeta ? ' / ' + gMeta.name : '')) + '">' + deptCellHtml + '</td>' +
-              '<td class="c-wish" title="' + esc(r.desired) + '">' + wishDisp + '</td>' +
-              '<td class="c-wish" title="' + esc(r.special) + '">' + specDisp + '</td>' +
+              '<td class="c-wish wish-col" title="' + esc(r.desired) + '">' + wishDisp + '</td>' +
+              '<td class="c-wish wish-col" title="' + esc(r.special) + '">' + specDisp + '</td>' +
               '<td class="c-center' + cTransferCls + cSel + '"' + cAttr + ' title="' + esc(c ? c.title : '') + '">' + esc(c ? c.title : '') + '</td>' +
               '<td class="c-name' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + '>' + esc(c ? c.name : '') + '</td>' +
               '<td class="c-grade' + cTransferCls + cSel + '"' + cAttr + ' title="' + esc(c ? c.grade : '') + '">' + esc(c ? c.shortGrade : '') + '</td>' +
