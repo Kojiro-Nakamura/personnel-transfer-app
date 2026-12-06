@@ -1387,15 +1387,18 @@ export function buildPlanStandaloneHtml({
       body[data-view="auto"] .mobile-table-wrap { display: block; }
     }
 
-    body[data-view="pc"] .pc-table-wrap { display: block; overflow: hidden; }
+    body[data-view="pc"] .pc-table-wrap { display: block; overflow: visible; }
     body[data-view="pc"] .mobile-table-wrap { display: none; }
-    body[data-view="pc"] .pc-table-scroll {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
     @media (max-width: 900px) {
+      body[data-view="pc"] .pc-table-wrap {
+        overflow: hidden;
+      }
+      body[data-view="pc"] .pc-table-scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
       body[data-view="pc"] table.simple-pc-table {
-        min-width: 960px;
+        min-width: 900px;
       }
       body[data-view="pc"] table.simple-pc-table thead {
         position: static;
