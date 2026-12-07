@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { MessageSquare, MessageSquareText } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext.jsx';
@@ -91,7 +91,54 @@ export const FormSelect = ({ label, value, onChange, options, disabled = false, 
   </div>
 );
 
-export const PlacementSelector = ({ deptId, postId, groupId, groupPostId, departments, isNext, onChange, disabled, className = "flex h-[28px] gap-1" }) => {
+export const PlacementSelector = React.memo(({
+  deptId,
+  postId,
+  groupId,
+  groupPostId,
+  departments,
+  deptMap,
+  isNext,
+  onChange,
+  disabled,
+  className = "flex h-[28px] gap-1",
+  autoFocusTarget = null,
+  autoOpen = false,
+  onFocusAny,
+  onBlurContainer,
+  onKeyDownDept,
+  onKeyDownSub
+}) => {
+  const containerRef = useRef(null);
+  const deptSelectRef = useRef(null);
+  const subSelectRef = useRef(null);
+
+  useEffect(() => {
+    if (!autoFocusTarget) return;
+    const el = autoFocusTarget === 'sub' ? subSelectRef.current : deptSelectRef.current;
+    if (!el || el.disabled) return;
+    if (document.activeElement !== el) {
+      el.focus();
+    }
+    if (autoOpen && typeof el.showPicker === 'function') {
+      try {
+        el.showPicker();
+      } catch {
+        // Ignore if browser restricts programmatic showPicker without user gesture
+      }
+    }
+  }, [autoFocusTarget, autoOpen]);
+
+  const regularDepts = useMemo(
+    () => (departments || []).filter(d => d.id !== 'retired' && d.id !== 'unassigned'),
+    [departments]
+  );
+
+  const selectedDept = useMemo(
+    () => (deptMap ? deptMap.get(deptId) : (departments || []).find(d => d.id === deptId)),
+    [deptMap, departments, deptId]
+  );
+
   const parse = (v) => { 
     if (v.startsWith('post:')) return { deptId, postId: v.split(':')[1], groupId: null, groupPostId: null }; 
     if (v.startsWith('groupPost:')) { const p = v.split(':'); return { deptId, postId: null, groupId: p[1], groupPostId: p[2] }; } 
@@ -100,39 +147,56 @@ export const PlacementSelector = ({ deptId, postId, groupId, groupPostId, depart
   };
   
   const val = postId ? `post:${postId}` : groupPostId ? `groupPost:${groupId}:${groupPostId}` : groupId ? `group:${groupId}` : 'direct';
+  const subDisabled = disabled || !deptId || deptId === 'unassigned' || deptId === 'retired';
+
+  const handleBlur = (e) => {
+    if (!onBlurContainer) return;
+    if (containerRef.current && e.relatedTarget && containerRef.current.contains(e.relatedTarget)) {
+      return;
+    }
+    onBlurContainer(e);
+  };
   
   return (
-    <div className={className}>
+    <div ref={containerRef} className={className} onBlur={handleBlur}>
       <select 
+        ref={deptSelectRef}
         value={deptId || 'unassigned'} 
         onChange={e => onChange({ deptId: e.target.value, postId: null, groupId: null, groupPostId: null })} 
+        onMouseDown={onFocusAny}
+        onFocus={onFocusAny}
+        onKeyDown={onKeyDownDept}
         disabled={disabled} 
         className={cx("w-1/2 px-1 border border-slate-300 rounded text-xs outline-none", disabled ? "bg-slate-100 text-slate-500" : "bg-white")}
       >
         <option value="unassigned">配置待ち</option>
-        {departments.filter(d => d.id !== 'retired' && d.id !== 'unassigned').map(d => (
+        {regularDepts.map(d => (
           <option key={d.id} value={d.id}>{isNext ? (d.nextName && d.nextName !== d.name ? `${d.name} / ${d.nextName}` : (d.nextName || d.name)) : d.name}</option>
         ))}
         <option value="retired">退職・転出</option>
       </select>
       
       <select 
+        ref={subSelectRef}
         value={val} 
         onChange={e => onChange(parse(e.target.value))} 
-        disabled={disabled || (deptId === 'unassigned' || deptId === 'retired')} 
-        className={cx("w-1/2 px-1 border border-slate-300 rounded text-xs outline-none", (disabled || !deptId || deptId === 'unassigned' || deptId === 'retired') ? "bg-slate-100 text-slate-500" : "bg-white")}
+        onMouseDown={onFocusAny}
+        onFocus={onFocusAny}
+        onKeyDown={onKeyDownSub}
+        disabled={subDisabled} 
+        className={cx("w-1/2 px-1 border border-slate-300 rounded text-xs outline-none", subDisabled ? "bg-slate-100 text-slate-500" : "bg-white")}
       >
         <option value="direct">（未配置/直属）</option>
-        {departments.find(d => d.id === deptId)?.posts?.length > 0 && (
+        {selectedDept?.posts?.length > 0 && (
           <optgroup label="課直属ポスト">
-            {departments.find(d => d.id === deptId).posts.map(p => (
+            {selectedDept.posts.map(p => (
               <option key={p.id} value={`post:${p.id}`}>{isNext ? (p.nextName && p.nextName !== p.name ? `${p.name} / ${p.nextName}` : (p.nextName || p.name)) : p.name}</option>
             ))}
           </optgroup>
         )}
-        {departments.find(d => d.id === deptId)?.groups?.length > 0 && (
+        {selectedDept?.groups?.length > 0 && (
           <optgroup label="班・グループ">
-            {departments.find(d => d.id === deptId).groups.map(g => (
+            {selectedDept.groups.map(g => (
               <React.Fragment key={g.id}>
                 {(g.posts || []).map(gp => (
                   <option key={gp.id} value={`groupPost:${g.id}:${gp.id}`}>■ {isNext ? (g.nextName && g.nextName !== g.name ? `${g.name} / ${g.nextName}` : (g.nextName || g.name)) : g.name} - {isNext ? (gp.nextName && gp.nextName !== gp.name ? `${gp.name} / ${gp.nextName}` : (gp.nextName || gp.name)) : gp.name}</option>
@@ -145,7 +209,7 @@ export const PlacementSelector = ({ deptId, postId, groupId, groupPostId, depart
       </select>
     </div>
   );
-};
+});
 
 export const EmployeeInfoBadge = ({ emp }) => {
   const [tooltipPos, setTooltipPos] = useState(null);
