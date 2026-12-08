@@ -41,11 +41,12 @@ const toShortJobName = (excludeStr) => {
 };
 
 export const isDesignatedGradeOrTitle = (grade, title) => {
-  const g = String(grade || '');
-  const t = String(title || '');
+  const g = String(grade || '').trim();
+  const t = String(title || '').trim();
   const isHosa1 = g.includes('補佐級I(') || g.includes('補佐級Ⅰ') || g.includes('主任');
   if (g.includes('補佐級') && !isHosa1) return true;
   if (g.includes('課長級') || g.includes('所属長級') || g.includes('次長級') || g.includes('部長級') || g.includes('指定職') || g.includes('班長級')) return true;
+  if (isHosa1 || g.includes('係長級') || g.includes('主査') || g === '一般') return false;
   if (['局長', '次長', '課長', '参事', '部長', '場長', '班長', '専門技術員', '企画員', '主幹'].some(k => t.includes(k))) {
     // 役職定年等により級が空欄で「副主任」等になっている場合は除外（上のsomeには含まれないが念のため級なし非指定職をガード）
     if (!g && (t.includes('副主任') || t.includes('副主査'))) return false;
@@ -94,12 +95,14 @@ export const buildDesignatedTransferRows = ({
   const rawRows = [];
   const usedToMoves = new Set();
 
+  const EMPTY_STATUS = { isOwnDesig: false, isExcludedDesig: false, exclude: '' };
+
   const getCurrStatus = (move) => {
-    if (!move || !move.emp) return { isOwnDesig: false, isExcludedDesig: false, exclude: '' };
+    if (!move || !move.emp || move.emp.isArchived) return EMPTY_STATUS;
     const emp = move.emp;
     const exclude = String(emp.currentExclude || '').trim();
     const isTemp = isTempRemark(emp.currentEmploymentType);
-    if (isTemp) return { isOwnDesig: false, isExcludedDesig: false, exclude: '' };
+    if (isTemp) return EMPTY_STATUS;
     const desig = isDesignatedGradeOrTitle(emp.currentGrade, move.fromPost?.title || emp.currentTitle);
     if (exclude !== '') {
       return { isOwnDesig: false, isExcludedDesig: desig || !!move.fromPost?.title, exclude };
@@ -108,11 +111,11 @@ export const buildDesignatedTransferRows = ({
   };
 
   const getNextStatus = (move) => {
-    if (!move || !move.emp) return { isOwnDesig: false, isExcludedDesig: false, exclude: '' };
+    if (!move || !move.emp || move.emp.isArchived) return EMPTY_STATUS;
     const emp = move.emp;
     const exclude = String(emp.nextExclude || '').trim();
     const isTemp = isTempRemark(emp.nextEmploymentType);
-    if (isTemp) return { isOwnDesig: false, isExcludedDesig: false, exclude: '' };
+    if (isTemp) return EMPTY_STATUS;
     const desig = isDesignatedGradeOrTitle(emp.nextGrade, move.toPost?.title || emp.nextTitle);
     if (exclude !== '') {
       return { isOwnDesig: false, isExcludedDesig: desig || !!move.toPost?.title, exclude };
@@ -120,37 +123,145 @@ export const buildDesignatedTransferRows = ({
     return { isOwnDesig: desig, isExcludedDesig: false, exclude: '' };
   };
 
-  // 1. 異動があるポスト（前任者ベース）
-  moves.forEach(move => {
-    if (move.fromPost.type === 'unassigned' || move.fromPost.type === 'retired') return;
-    const predSt = getCurrStatus(move);
-
-    const incomingMoves = (movesByToPost[move.fromPostId] || []).filter(m => !usedToMoves.has(m));
-    let successor = null;
-    if (incomingMoves.length > 0) {
-      // 自職種の指定職後任を優先、いなければ職種変更（他カウント除外）後任を採用
-      const ownSucc = incomingMoves.find(m => getNextStatus(m).isOwnDesig);
-      const exclSucc = incomingMoves.find(m => getNextStatus(m).isExcludedDesig);
-      successor = ownSucc || exclSucc || incomingMoves[0];
-      usedToMoves.add(successor);
-    }
-    const succSt = getNextStatus(successor);
-
-    // 両年度とも自職種の指定職に関係しない枠（例：事務職→事務職、一般→一般）は除外
+  const pushPairRows = (predecessor, predSt, successor, succSt, isRetention) => {
     if (!predSt.isOwnDesig && !succSt.isOwnDesig) return;
 
-    const gradeLabel = predSt.isOwnDesig
-      ? (getDesignatedDisplayGrade(move.emp.currentGrade) || getDesignatedDisplayGrade(successor?.emp?.nextGrade))
-      : getDesignatedDisplayGrade(successor?.emp?.nextGrade);
+    if (predSt.isOwnDesig && succSt.isOwnDesig) {
+      const predGrade = getDesignatedDisplayGrade(predecessor.emp.currentGrade);
+      const succGrade = getDesignatedDisplayGrade(successor.emp.nextGrade);
 
+      if (predGrade && succGrade && predGrade !== succGrade) {
+        // 格付が変更になる場合（降格・昇格とも）、元の級の枠（後任なし）と新級の枠（前任空欄）に分離して各級の人数を把握できるようにする
+        const gradeChangeLabel = `格付変更　${predGrade}→${succGrade}`;
+        rawRows.push({
+          postLabel: formatPostFull(predecessor.fromPost),
+          gradeLabel: predGrade,
+          predecessor,
+          predSt,
+          successor: null,
+          succSt: EMPTY_STATUS,
+          isRetention: false,
+          gradeChangeLabel
+        });
+        rawRows.push({
+          postLabel: formatPostFull(successor.toPost),
+          gradeLabel: succGrade,
+          predecessor: null,
+          predSt: EMPTY_STATUS,
+          successor,
+          succSt,
+          isRetention: false,
+          gradeChangeLabel
+        });
+        return;
+      }
+
+      rawRows.push({
+        postLabel: formatPostFull(predecessor.fromPost),
+        gradeLabel: predGrade || succGrade,
+        predecessor,
+        predSt,
+        successor,
+        succSt,
+        isRetention
+      });
+      return;
+    }
+
+    if (predSt.isOwnDesig && !succSt.isOwnDesig) {
+      rawRows.push({
+        postLabel: formatPostFull(predecessor.fromPost),
+        gradeLabel: getDesignatedDisplayGrade(predecessor.emp.currentGrade),
+        predecessor,
+        predSt,
+        successor: succSt.isExcludedDesig ? successor : null,
+        succSt: succSt.isExcludedDesig ? succSt : EMPTY_STATUS,
+        isRetention: false
+      });
+      return;
+    }
+
+    // !predSt.isOwnDesig && succSt.isOwnDesig
     rawRows.push({
-      postLabel: formatPostFull(move.fromPost),
-      gradeLabel,
-      predecessor: move,
-      predSt,
+      postLabel: formatPostFull(successor.toPost),
+      gradeLabel: getDesignatedDisplayGrade(successor.emp.nextGrade),
+      predecessor: predSt.isExcludedDesig ? predecessor : null,
+      predSt: predSt.isExcludedDesig ? predSt : EMPTY_STATUS,
       successor,
       succSt,
       isRetention: false
+    });
+  };
+
+  // 1. 異動があるポスト（前任者ベース：同一ポスト内で同格付同士を優先ペアリング）
+  const outMovesByPost = new Map();
+  moves.forEach(move => {
+    if (move.fromPost.type === 'unassigned' || move.fromPost.type === 'retired') return;
+    if (!outMovesByPost.has(move.fromPostId)) {
+      outMovesByPost.set(move.fromPostId, []);
+    }
+    outMovesByPost.get(move.fromPostId).push(move);
+  });
+
+  outMovesByPost.forEach((outMoves, postId) => {
+    const inMoves = (movesByToPost[postId] || []).filter(m => !usedToMoves.has(m));
+    const usedOut = new Set();
+    const pairs = [];
+
+    // Pass 1-a: 自職種の指定職同士で表示格付が一致するペアを最優先
+    outMoves.forEach((outMove, idx) => {
+      const predSt = getCurrStatus(outMove);
+      if (!predSt.isOwnDesig) return;
+      const predGrade = getDesignatedDisplayGrade(outMove.emp.currentGrade);
+      if (!predGrade) return;
+
+      const succ = inMoves.find(m => {
+        if (usedToMoves.has(m)) return false;
+        const st = getNextStatus(m);
+        return st.isOwnDesig && getDesignatedDisplayGrade(m.emp.nextGrade) === predGrade;
+      });
+      if (succ) {
+        usedOut.add(idx);
+        usedToMoves.add(succ);
+        pairs.push([outMove, predSt, succ, getNextStatus(succ)]);
+      }
+    });
+
+    // Pass 1-b: 残りの自職種指定職前任者に対して、自職種指定職（格付変更）＞他職種除外＞その他後任＞なし をペアリング
+    outMoves.forEach((outMove, idx) => {
+      if (usedOut.has(idx)) return;
+      const predSt = getCurrStatus(outMove);
+      if (!predSt.isOwnDesig) return;
+
+      const availIn = inMoves.filter(m => !usedToMoves.has(m));
+      const ownSucc = availIn.find(m => getNextStatus(m).isOwnDesig);
+      const exclSucc = availIn.find(m => getNextStatus(m).isExcludedDesig);
+      const succ = ownSucc || exclSucc || availIn[0] || null;
+      if (succ) {
+        usedToMoves.add(succ);
+      }
+      usedOut.add(idx);
+      pairs.push([outMove, predSt, succ, getNextStatus(succ)]);
+    });
+
+    // Pass 1-c: 残りの非指定職/他職種除外の前任者に対して、自職種指定職後任をペアリング（他職種除外を優先）
+    const remNonOwnOut = outMoves
+      .map((outMove, idx) => ({ outMove, idx, predSt: getCurrStatus(outMove) }))
+      .filter(item => !usedOut.has(item.idx))
+      .sort((a, b) => (b.predSt.isExcludedDesig ? 1 : 0) - (a.predSt.isExcludedDesig ? 1 : 0));
+
+    remNonOwnOut.forEach(({ outMove, idx, predSt }) => {
+      const availIn = inMoves.filter(m => !usedToMoves.has(m));
+      const ownSucc = availIn.find(m => getNextStatus(m).isOwnDesig);
+      if (ownSucc) {
+        usedToMoves.add(ownSucc);
+        usedOut.add(idx);
+        pairs.push([outMove, predSt, ownSucc, getNextStatus(ownSucc)]);
+      }
+    });
+
+    pairs.forEach(([pred, predSt, succ, succSt]) => {
+      pushPairRows(pred, predSt, succ, succSt, false);
     });
   });
 
@@ -164,7 +275,7 @@ export const buildDesignatedTransferRows = ({
         postLabel: formatPostFull(move.toPost),
         gradeLabel: getDesignatedDisplayGrade(move.emp.nextGrade),
         predecessor: null,
-        predSt: { isOwnDesig: false, isExcludedDesig: false, exclude: '' },
+        predSt: EMPTY_STATUS,
         successor: move,
         succSt,
         isRetention: false
@@ -172,47 +283,13 @@ export const buildDesignatedTransferRows = ({
     }
   });
 
-  // 3. 同一枠継続（留任、または同一枠内での職種変更・指定職化・役職定年降任など）
+  // 3. 同一枠継続（留任、または同一枠内での職種変更・格付変更・指定職化・役職定年降任など）
   retentions.forEach(move => {
     const predSt = getCurrStatus(move);
     const succSt = getNextStatus(move);
 
     if (!predSt.isOwnDesig && !succSt.isOwnDesig) return;
-
-    if (predSt.isOwnDesig && succSt.isOwnDesig) {
-      // 純粋な留任（または同一枠内昇格）
-      rawRows.push({
-        postLabel: formatPostFull(move.fromPost),
-        gradeLabel: getDesignatedDisplayGrade(move.emp.currentGrade) || getDesignatedDisplayGrade(move.emp.nextGrade),
-        predecessor: move,
-        predSt,
-        successor: move,
-        succSt,
-        isRetention: true
-      });
-    } else if (predSt.isOwnDesig && !succSt.isOwnDesig) {
-      // 同一枠内で他職種へ変更、または役職定年等で非指定職へ移行（ポスト廃止扱い）
-      rawRows.push({
-        postLabel: formatPostFull(move.fromPost),
-        gradeLabel: getDesignatedDisplayGrade(move.emp.currentGrade),
-        predecessor: move,
-        predSt,
-        successor: succSt.isExcludedDesig ? move : null,
-        succSt: succSt.isExcludedDesig ? succSt : { isOwnDesig: false, isExcludedDesig: false, exclude: '' },
-        isRetention: false
-      });
-    } else if (!predSt.isOwnDesig && succSt.isOwnDesig) {
-      // 同一枠内で非指定職（主任など）または他職種から指定職へ新設・昇格
-      rawRows.push({
-        postLabel: formatPostFull(move.toPost),
-        gradeLabel: getDesignatedDisplayGrade(move.emp.nextGrade),
-        predecessor: predSt.isExcludedDesig ? move : null,
-        predSt,
-        successor: move,
-        succSt,
-        isRetention: false
-      });
-    }
+    pushPairRows(move, predSt, move, succSt, true);
   });
 
   const desigRows = rawRows.map(row => {
@@ -308,6 +385,9 @@ export const buildDesignatedTransferRows = ({
         const fromJob = toShortJobName(predSt.exclude);
         remarkParts.push(`職種変更　${fromJob}→${ownJob}`);
       }
+      if (row.gradeChangeLabel) {
+        remarkParts.push(row.gradeChangeLabel);
+      }
       const promoStr = getPromoRemark(succ.currentGrade || '', succ.nextGrade || '');
       if (promoStr) {
         remarkParts.push(promoStr);
@@ -325,6 +405,9 @@ export const buildDesignatedTransferRows = ({
     } else if (predSt.isOwnDesig) {
       // ポスト廃止：「後任なし」ではなく「（廃止）」と記載
       displaySuccName = '（廃止）';
+      if (row.gradeChangeLabel) {
+        succRemark = row.gradeChangeLabel;
+      }
     }
 
     return {
