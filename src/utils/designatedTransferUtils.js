@@ -403,10 +403,12 @@ export const buildDesignatedTransferRows = ({
       const toJob = toShortJobName(succSt.exclude);
       succRemark = `職種変更　${ownJob}→${toJob}`;
     } else if (predSt.isOwnDesig) {
-      // ポスト廃止：「後任なし」ではなく「（廃止）」と記載
-      displaySuccName = '（廃止）';
+      // ポスト廃止は「（廃止）」、格付変更時は「（格付変更）」と記載
       if (row.gradeChangeLabel) {
+        displaySuccName = '（格付変更）';
         succRemark = row.gradeChangeLabel;
+      } else {
+        displaySuccName = '（廃止）';
       }
     }
 
