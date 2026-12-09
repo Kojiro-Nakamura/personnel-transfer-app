@@ -106,7 +106,7 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
         oldPost,
         newPost,
         age,
-        gradeYears: calculateGradeYears(emp, targetYear)
+        gradeYears: calculateGradeYears(emp, targetYear, { treatAssistant3AsAssistant2: true })
       });
     } else if (nextRank === currRank && nLevel > cLevel) {
       const isAssistant2To3 =
