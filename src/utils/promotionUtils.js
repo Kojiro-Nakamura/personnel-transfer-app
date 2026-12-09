@@ -26,6 +26,16 @@ const BASE_GRADE_RANK = {
   '係長級': 0
 };
 
+const isAssistant3Grade = (grade) => {
+  const g = String(grade || '').trim();
+  return g === '補佐級III(補佐兼班長)' || g.includes('補佐級III') || g.includes('補佐級Ⅲ');
+};
+
+const isAssistant2Grade = (grade) => {
+  const g = String(grade || '').trim();
+  return g === '補佐級II(班長)' || ((g.includes('補佐級II') || g.includes('補佐級Ⅱ')) && !isAssistant3Grade(g));
+};
+
 const formatDeptAndTitle = (deptObj, groupId, title, isNext) => {
   if (!deptObj || deptObj.id === 'unassigned' || deptObj.id === 'retired') return '';
   const dName = (isNext && deptObj.nextName && deptObj.nextName.trim())
@@ -48,10 +58,12 @@ const formatDeptAndTitle = (deptObj, groupId, title, isNext) => {
 /**
  * 新指定職（補佐級II(班長)以上）への「昇任者一覧」と「昇格者一覧」を抽出する
  * - 昇任: 格付区分（部長級・次長級・課長級・補佐級）自体が上位へ上がる者
- * - 昇格: 同一の格付区分内でより上位の職（主任→班長、班長→補佐兼班長、課長級→所属長級）へ上がる者
+ * - 昇格: 同一の格付区分内でより上位の職（主任→班長、主任→補佐兼班長、課長級→所属長級 ※補佐級II→補佐級IIIは除外）へ上がる者
  */
 export const extractDesignatedPromoLists = (employees = [], departments = [], targetYear) => {
   const designatedMinLevel = GRADE_LEVELS['補佐級II(班長)'] || 5;
+  const assistant2Level = GRADE_LEVELS['補佐級II(班長)'] || 5;
+  const assistant3Level = GRADE_LEVELS['補佐級III(補佐兼班長)'] || 6;
   const deptById = {};
   (departments || []).forEach(d => {
     deptById[d.id] = d;
@@ -97,7 +109,12 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
         gradeYears: calculateGradeYears(emp, targetYear)
       });
     } else if (nextRank === currRank && nLevel > cLevel) {
-      // 昇格（同一格付内で上位の職へ任用される場合：主任→班長、班長→補佐兼班長、課長級→所属長級）
+      const isAssistant2To3 =
+        (cLevel === assistant2Level && nLevel === assistant3Level) ||
+        (isAssistant2Grade(emp.currentGrade) && isAssistant3Grade(emp.nextGrade));
+      if (isAssistant2To3) return;
+
+      // 昇格（同一格付内で上位の職へ任用される場合：主任→班長、主任→補佐兼班長、課長級→所属長級 ※補佐級II→補佐級IIIは除外）
       advancementRows.push({
         emp,
         gradeLabel: nextBase,
