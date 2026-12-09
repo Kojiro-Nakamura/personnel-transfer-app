@@ -951,23 +951,40 @@ export const getMidYearPromoRemark = (emp) => {
   return '';
 };
 
-export const calculateGradeYears = (emp, targetYear) => {
-  if (!emp || !emp.currentGrade) return '';
-  const promoKey = GRADE_TO_PROMO_KEY[emp.currentGrade];
-  if (!promoKey) return '';
-  const promoDate = emp[promoKey];
-  if (!promoDate) return '';
-  
-  const parts = promoDate.split('-');
+const calculateYearsFromPromoDate = (promoDate, targetYear) => {
+  const str = String(promoDate || '').trim();
+  if (!str) return '';
+
+  const parts = str.split(/[-/.]/);
   const py = parseInt(parts[0], 10);
   const pm = parseInt(parts[1], 10) || 4;
   if (!py || isNaN(py)) return '';
-  
+
   const months = (targetYear - py) * 12 + (4 - pm);
   if (months <= 0) return 0;
-  
+
   const years = months / 12;
   return Number.isInteger(years) ? years : parseFloat(years.toFixed(2));
+};
+
+export const calculateGradeYears = (emp, targetYear, options = {}) => {
+  if (!emp || !emp.currentGrade) return '';
+  const { treatAssistant3AsAssistant2 = false } = options;
+  const gradeStr = String(emp.currentGrade).trim();
+  const isAssistant3 =
+    gradeStr === '補佐級III(補佐兼班長)' ||
+    gradeStr.includes('補佐級III') ||
+    gradeStr.includes('補佐級Ⅲ');
+
+  if (treatAssistant3AsAssistant2 && isAssistant3) {
+    const yearsFromAssistant2 = calculateYearsFromPromoDate(emp.promoYearAssistant2, targetYear);
+    if (yearsFromAssistant2 !== '') return yearsFromAssistant2;
+    return calculateYearsFromPromoDate(emp.promoYearAssistant3, targetYear);
+  }
+
+  const promoKey = GRADE_TO_PROMO_KEY[emp.currentGrade];
+  if (!promoKey) return '';
+  return calculateYearsFromPromoDate(emp[promoKey], targetYear);
 };
 
 export const getPromoRemark = (currentGrade, nextGrade) => {

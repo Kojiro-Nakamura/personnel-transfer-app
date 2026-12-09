@@ -81,6 +81,9 @@ const formatPostFull = (post) => {
   return [deptPart, titlePart].filter(Boolean).join('　');
 };
 
+const calculateDesignatedGradeYears = (emp, targetYear) =>
+  calculateGradeYears(emp, targetYear, { treatAssistant3AsAssistant2: true });
+
 /**
  * 指定職人事異動様式（提出04）の行データを構築・ソートする
  */
@@ -312,7 +315,7 @@ export const buildDesignatedTransferRows = ({
       predBirthDate = pred.birthDate || '';
       predCurrentYears = getEmpCurrentYears(pred, targetYear - 1, false) || '';
       predTitleYears = getEmpTitleYears(pred);
-      predGradeYears = calculateGradeYears(pred, targetYear);
+      predGradeYears = calculateDesignatedGradeYears(pred, targetYear);
     } else if (predSt.isExcludedDesig) {
       // 記載例 Row 9: 氏　名に「〇〇　〇〇\n（〇〇職）」、年齢・年数は空欄
       const parenJob = formatExcludedParenLabel(predSt.exclude);
@@ -376,7 +379,7 @@ export const buildDesignatedTransferRows = ({
       displaySuccAge = succ.ageNextYear ?? succ.age ?? '';
       displaySuccCurrentYears = succ.currentYears || '';
       displaySuccTitleYears = getEmpTitleYears(succ);
-      displaySuccGradeYears = calculateGradeYears(succ, targetYear);
+      displaySuccGradeYears = calculateDesignatedGradeYears(succ, targetYear);
       displaySuccPostLabel = formatPostFull(succPost);
 
       const remarkParts = [];
