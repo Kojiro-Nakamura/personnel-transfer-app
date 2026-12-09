@@ -951,6 +951,29 @@ export const getMidYearPromoRemark = (emp) => {
   return '';
 };
 
+export const isAssistant3Grade = (grade) => {
+  const g = String(grade || '').trim();
+  return g === '補佐級III(補佐兼班長)' || g.includes('補佐級III') || g.includes('補佐級Ⅲ');
+};
+
+export const isAssistant2Grade = (grade) => {
+  const g = String(grade || '').trim();
+  return g === '補佐級II(班長)' || ((g.includes('補佐級II') || g.includes('補佐級Ⅱ')) && !isAssistant3Grade(g));
+};
+
+export const buildHonchoDeptIdSet = (departments = []) => {
+  const regularDepts = (departments || []).filter(
+    d => d && d.id !== 'unassigned' && d.id !== 'retired' && d.type !== 'pool'
+  );
+  const boundaryIdx = regularDepts.findIndex(d => {
+    const name = String(d.name || '');
+    const nextName = String(d.nextName || '');
+    return name.includes('林業試験場') || nextName.includes('林業試験場');
+  });
+  if (boundaryIdx <= 0) return new Set();
+  return new Set(regularDepts.slice(0, boundaryIdx).map(d => d.id));
+};
+
 const calculateYearsFromPromoDate = (promoDate, targetYear) => {
   const str = String(promoDate || '').trim();
   if (!str) return '';
@@ -970,11 +993,7 @@ const calculateYearsFromPromoDate = (promoDate, targetYear) => {
 export const calculateGradeYears = (emp, targetYear, options = {}) => {
   if (!emp || !emp.currentGrade) return '';
   const { treatAssistant3AsAssistant2 = false } = options;
-  const gradeStr = String(emp.currentGrade).trim();
-  const isAssistant3 =
-    gradeStr === '補佐級III(補佐兼班長)' ||
-    gradeStr.includes('補佐級III') ||
-    gradeStr.includes('補佐級Ⅲ');
+  const isAssistant3 = isAssistant3Grade(emp.currentGrade);
 
   if (treatAssistant3AsAssistant2 && isAssistant3) {
     const yearsFromAssistant2 = calculateYearsFromPromoDate(emp.promoYearAssistant2, targetYear);

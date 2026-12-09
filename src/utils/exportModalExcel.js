@@ -13,7 +13,7 @@ const getEmpNo = (emp) => {
 };
 
 // 1. 指定職人事異動
-const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retentions, movesByToPost, currentFileName = '') => {
+const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retentions, movesByToPost, currentFileName = '', departments = []) => {
   const sheet = workbook.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 2 }] });
 
   const desigRows = buildDesignatedTransferRows({
@@ -21,7 +21,8 @@ const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retenti
     retentions,
     movesByToPost,
     targetYear,
-    currentFileName
+    currentFileName,
+    departments
   });
 
   const targetYearR = toReiwa(targetYear);
@@ -101,7 +102,7 @@ const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retenti
 
   sheet.columns = [
     { width: 10 }, { width: 26 }, { width: 15 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 },
-    { width: 10 }, { width: 15 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 26 }, { width: 18 }
+    { width: 10 }, { width: 15 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 26 }, { width: 26 }
   ];
 };
 
@@ -834,7 +835,7 @@ export const exportModalExcel = async (fileName, targetYear, employees, departme
   const { chains, movesByToPost, movesByFromPost, moves, retentions } = data;
 
   addModalDesignatedChangeSheet(workbook, '指定職の増減', targetYear, departments, employees);
-  addModalDesignatedSheet(workbook, '指定職人事異動', targetYear, moves, retentions, movesByToPost, fileName);
+  addModalDesignatedSheet(workbook, '指定職人事異動', targetYear, moves, retentions, movesByToPost, fileName, departments);
   addModalPromotionSheet(workbook, '昇任者一覧', targetYear, employees, departments);
   addModalAdvancementSheet(workbook, '昇格者一覧', targetYear, employees, departments);
   addModalListSheet(workbook, '異動案リスト', targetYear, moves, movesByToPost, departments, retentions, employees);

@@ -1,9 +1,12 @@
 import { GRADE_LEVELS } from '../constants/config.js';
 import {
+  buildHonchoDeptIdSet,
   calculateAge,
   calculateGradeYears,
   getEmpTitleYears,
   getGradeLevel,
+  isAssistant2Grade,
+  isAssistant3Grade,
   isTempRemark
 } from './helpers.js';
 
@@ -24,29 +27,6 @@ const BASE_GRADE_RANK = {
   '課長級': 2,
   '補佐級': 1,
   '係長級': 0
-};
-
-const isAssistant3Grade = (grade) => {
-  const g = String(grade || '').trim();
-  return g === '補佐級III(補佐兼班長)' || g.includes('補佐級III') || g.includes('補佐級Ⅲ');
-};
-
-const isAssistant2Grade = (grade) => {
-  const g = String(grade || '').trim();
-  return g === '補佐級II(班長)' || ((g.includes('補佐級II') || g.includes('補佐級Ⅱ')) && !isAssistant3Grade(g));
-};
-
-const buildHonchoDeptIdSet = (departments = []) => {
-  const regularDepts = (departments || []).filter(
-    d => d && d.id !== 'unassigned' && d.id !== 'retired' && d.type !== 'pool'
-  );
-  const boundaryIdx = regularDepts.findIndex(d => {
-    const name = String(d.name || '');
-    const nextName = String(d.nextName || '');
-    return name.includes('林業試験場') || nextName.includes('林業試験場');
-  });
-  if (boundaryIdx <= 0) return new Set();
-  return new Set(regularDepts.slice(0, boundaryIdx).map(d => d.id));
 };
 
 const formatDeptAndTitle = (deptObj, groupId, title, isNext) => {

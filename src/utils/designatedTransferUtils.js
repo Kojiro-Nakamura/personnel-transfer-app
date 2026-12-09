@@ -1,10 +1,13 @@
 import { GRADE_LEVELS } from '../constants/config.js';
 import {
+  buildHonchoDeptIdSet,
   getEmpCurrentYears,
   getEmpTitleYears,
   calculateGradeYears,
   getMidYearPromoRemark,
   getPromoRemark,
+  isAssistant2Grade,
+  isAssistant3Grade,
   isTempRemark
 } from './helpers.js';
 
@@ -84,15 +87,69 @@ const formatPostFull = (post) => {
 const calculateDesignatedGradeYears = (emp, targetYear) =>
   calculateGradeYears(emp, targetYear, { treatAssistant3AsAssistant2: true });
 
-const isAssistant3Grade = (grade) => {
-  const g = String(grade || '').trim();
-  return g === '補佐級III(補佐兼班長)' || g.includes('補佐級III') || g.includes('補佐級Ⅲ');
-};
-
 const getDesignatedPromoRemark = (currentGrade, nextGrade) => {
   const promoStr = getPromoRemark(currentGrade, nextGrade);
   if (promoStr === '昇格' && isAssistant3Grade(nextGrade)) return '';
   return promoStr;
+};
+
+const formatAssistant2FromRole = (emp, fromPost, isCurrHoncho) => {
+  const prefix = isCurrHoncho ? '本庁' : '出先';
+  const rawTitle = String(emp?.currentTitle || fromPost?.title || '').trim();
+  if (!rawTitle) {
+    return `${prefix}${isCurrHoncho ? '班長' : '課長'}`;
+  }
+  if (rawTitle.includes('班長')) return `${prefix}班長`;
+  if (rawTitle.includes('副課長')) return `${prefix}副課長`;
+  if (rawTitle.includes('課長')) return `${prefix}課長`;
+  return `${prefix}${rawTitle}`;
+};
+
+const formatAssistant3Title = (emp, toPost, deptById) => {
+  const nextTitle = String(emp?.nextTitle || toPost?.title || '').trim();
+  const nDept = deptById[emp?.departmentId];
+  let groupName = '';
+  if (nDept && emp?.groupId) {
+    const gObj = (nDept.groups || []).find(g => g.id === emp.groupId);
+    if (gObj) {
+      groupName = (gObj.nextName && gObj.nextName.trim())
+        ? gObj.nextName.trim()
+        : (gObj.name || '').trim();
+    }
+  }
+  if (!groupName) {
+    groupName = String(toPost?.group || '').trim();
+  }
+
+  if (nextTitle.startsWith('課長補佐兼') && nextTitle !== '課長補佐兼班長') {
+    return nextTitle;
+  }
+
+  if (groupName) {
+    if (groupName.endsWith('班長')) return `課長補佐兼${groupName}`;
+    if (groupName.endsWith('班') || groupName.endsWith('係') || groupName.endsWith('室')) {
+      return `課長補佐兼${groupName}長`;
+    }
+    if (nextTitle.includes('班長') || !nextTitle) {
+      return `課長補佐兼${groupName}班長`;
+    }
+    return `課長補佐兼${groupName}${nextTitle.replace(/^課長補佐兼?/, '')}`;
+  }
+
+  if (nextTitle.includes('課長補佐')) return nextTitle;
+  if (nextTitle) return `課長補佐兼${nextTitle}`;
+  return '課長補佐';
+};
+
+const getAssistant2To3Remark = (emp, fromPost, toPost, honchoDeptIds, deptById) => {
+  if (!emp) return '';
+  if (!isAssistant2Grade(emp.currentGrade) || !isAssistant3Grade(emp.nextGrade)) return '';
+  if (!honchoDeptIds.has(emp.departmentId)) return '';
+
+  const isCurrHoncho = honchoDeptIds.has(emp.currentDeptId);
+  const fromRole = formatAssistant2FromRole(emp, fromPost, isCurrHoncho);
+  const fullTitle = formatAssistant3Title(emp, toPost, deptById);
+  return `（${fromRole} → 本庁課長補佐）\n${fullTitle}`;
 };
 
 /**
@@ -103,9 +160,15 @@ export const buildDesignatedTransferRows = ({
   retentions = [],
   movesByToPost = {},
   targetYear,
-  currentFileName = ''
+  currentFileName = '',
+  departments = []
 }) => {
   const ownJob = inferOwnJobName(currentFileName);
+  const honchoDeptIds = buildHonchoDeptIdSet(departments);
+  const deptById = {};
+  (departments || []).forEach(d => {
+    if (d) deptById[d.id] = d;
+  });
   const rawRows = [];
   const usedToMoves = new Set();
 
@@ -380,11 +443,17 @@ export const buildDesignatedTransferRows = ({
     let succRemark = '';
 
     if (isRetention) {
-      // 記載例 Row 10: 留任時は右側空欄（同一枠内で昇任・昇格がある場合のみ備考に表示）
+      // 記載例 Row 10: 留任時は右側空欄（同一枠内で昇任・昇格・補佐級II→IIIがある場合のみ備考に表示）
+      const retentionRemarks = [];
       const promoStr = getDesignatedPromoRemark(pred.currentGrade || '', succ.nextGrade || '');
       if (promoStr) {
-        succRemark = promoStr;
+        retentionRemarks.push(promoStr);
       }
+      const a2To3Str = getAssistant2To3Remark(succ, row.predecessor?.fromPost, row.successor?.toPost, honchoDeptIds, deptById);
+      if (a2To3Str) {
+        retentionRemarks.push(a2To3Str);
+      }
+      succRemark = retentionRemarks.join('\n');
     } else if (succSt.isOwnDesig) {
       displaySuccName = succ.name || '';
       displaySuccAge = succ.ageNextYear ?? succ.age ?? '';
@@ -405,6 +474,10 @@ export const buildDesignatedTransferRows = ({
       const promoStr = getDesignatedPromoRemark(succ.currentGrade || '', succ.nextGrade || '');
       if (promoStr) {
         remarkParts.push(promoStr);
+      }
+      const a2To3Str = getAssistant2To3Remark(succ, row.successor?.fromPost, row.successor?.toPost, honchoDeptIds, deptById);
+      if (a2To3Str) {
+        remarkParts.push(a2To3Str);
       }
       const sMid = getMidYearPromoRemark(succ);
       if (sMid) {
