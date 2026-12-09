@@ -84,6 +84,17 @@ const formatPostFull = (post) => {
 const calculateDesignatedGradeYears = (emp, targetYear) =>
   calculateGradeYears(emp, targetYear, { treatAssistant3AsAssistant2: true });
 
+const isAssistant3Grade = (grade) => {
+  const g = String(grade || '').trim();
+  return g === '補佐級III(補佐兼班長)' || g.includes('補佐級III') || g.includes('補佐級Ⅲ');
+};
+
+const getDesignatedPromoRemark = (currentGrade, nextGrade) => {
+  const promoStr = getPromoRemark(currentGrade, nextGrade);
+  if (promoStr === '昇格' && isAssistant3Grade(nextGrade)) return '';
+  return promoStr;
+};
+
 /**
  * 指定職人事異動様式（提出04）の行データを構築・ソートする
  */
@@ -370,7 +381,7 @@ export const buildDesignatedTransferRows = ({
 
     if (isRetention) {
       // 記載例 Row 10: 留任時は右側空欄（同一枠内で昇任・昇格がある場合のみ備考に表示）
-      const promoStr = getPromoRemark(pred.currentGrade || '', succ.nextGrade || '');
+      const promoStr = getDesignatedPromoRemark(pred.currentGrade || '', succ.nextGrade || '');
       if (promoStr) {
         succRemark = promoStr;
       }
@@ -391,7 +402,7 @@ export const buildDesignatedTransferRows = ({
       if (row.gradeChangeLabel) {
         remarkParts.push(row.gradeChangeLabel);
       }
-      const promoStr = getPromoRemark(succ.currentGrade || '', succ.nextGrade || '');
+      const promoStr = getDesignatedPromoRemark(succ.currentGrade || '', succ.nextGrade || '');
       if (promoStr) {
         remarkParts.push(promoStr);
       }
