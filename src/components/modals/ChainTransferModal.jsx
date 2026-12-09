@@ -70,7 +70,7 @@ const sortData = (rows, sortKey, sortOrder) => {
 };
 
 export const ChainTransferModal = ({ isOpen, onClose, employees, departments, targetYear, currentFileName, notes = [], onExportExcel }) => {
-  const [currentTab, setCurrentTab] = useState('designated');
+  const [currentTab, setCurrentTab] = useState('designated_change');
   const [sortKey, setSortKey] = useState(null);
   const [sortOrder, setSortOrder] = useState('asc');
   const [chainSortOrder, setChainSortOrder] = useState(null);
@@ -111,14 +111,14 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
   };
 
   const tabs = [
-    { id: 'designated', icon: <Award className="w-4 h-4" />, label: '指定職人事異動' },
     { id: 'designated_change', icon: <ArrowLeftRight className="w-4 h-4" />, label: '指定職の増減' },
+    { id: 'designated', icon: <Award className="w-4 h-4" />, label: '指定職人事異動' },
+    { id: 'promotion', icon: <TrendingUp className="w-4 h-4" />, label: '昇任者一覧' },
+    { id: 'advancement', icon: <ChevronsUp className="w-4 h-4" />, label: '昇格者一覧' },
     { id: 'list', icon: <List className="w-4 h-4" />, label: '異動案リスト' },
     { id: 'reason', icon: <Calculator className="w-4 h-4" />, label: '増減理由' },
     { id: 'short_tenure', icon: <AlertCircle className="w-4 h-4" />, label: '3年未満特記' },
     { id: 'long_tenure', icon: <AlertCircle className="w-4 h-4" />, label: '6年以上特記' },
-    { id: 'promotion', icon: <TrendingUp className="w-4 h-4" />, label: '昇任者一覧' },
-    { id: 'advancement', icon: <ChevronsUp className="w-4 h-4" />, label: '昇格者一覧' },
     { id: 'chain', icon: <GitMerge className="w-4 h-4" />, label: 'つなぎ表' }
   ];
 

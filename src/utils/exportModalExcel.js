@@ -833,8 +833,10 @@ export const exportModalExcel = async (fileName, targetYear, employees, departme
   const data = analyzeChainTransfers(employees, departments, targetYear);
   const { chains, movesByToPost, movesByFromPost, moves, retentions } = data;
 
-  addModalDesignatedSheet(workbook, '指定職人事異動', targetYear, moves, retentions, movesByToPost, fileName);
   addModalDesignatedChangeSheet(workbook, '指定職の増減', targetYear, departments, employees);
+  addModalDesignatedSheet(workbook, '指定職人事異動', targetYear, moves, retentions, movesByToPost, fileName);
+  addModalPromotionSheet(workbook, '昇任者一覧', targetYear, employees, departments);
+  addModalAdvancementSheet(workbook, '昇格者一覧', targetYear, employees, departments);
   addModalListSheet(workbook, '異動案リスト', targetYear, moves, movesByToPost, departments, retentions, employees);
   
   const deptMap = {};
@@ -845,8 +847,6 @@ export const exportModalExcel = async (fileName, targetYear, employees, departme
   addReasonSheet(workbook, '増減理由', targetYear, departments, deptMap, currMap, nextMap, employees, notes);
   addModalShortTenureSheet(workbook, '3年未満特記', targetYear, moves);
   addModalLongTenureSheet(workbook, '6年以上特記', targetYear, employees, deptMap);
-  addModalPromotionSheet(workbook, '昇任者一覧', targetYear, employees, departments);
-  addModalAdvancementSheet(workbook, '昇格者一覧', targetYear, employees, departments);
   addModalChainSheet(workbook, 'つなぎ表', chains, movesByFromPost, movesByToPost);
 
   await saveWorkbook(workbook, fileName);
