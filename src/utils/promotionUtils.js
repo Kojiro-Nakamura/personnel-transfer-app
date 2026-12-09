@@ -55,6 +55,27 @@ const formatDeptAndTitle = (deptObj, groupId, title, isNext) => {
   return [fullDept, t].filter(Boolean).join('　');
 };
 
+const compareByGradeAndAgeDesc = (a, b) => {
+  if (b.baseRank !== a.baseRank) return b.baseRank - a.baseRank;
+
+  const hasAgeA = a.age !== '' && a.age != null && !isNaN(Number(a.age));
+  const hasAgeB = b.age !== '' && b.age != null && !isNaN(Number(b.age));
+  if (hasAgeA && !hasAgeB) return -1;
+  if (!hasAgeA && hasAgeB) return 1;
+  if (hasAgeA && hasAgeB) {
+    const ageDiff = Number(b.age) - Number(a.age);
+    if (ageDiff !== 0) return ageDiff;
+    const bdA = a.emp?.birthDate || '';
+    const bdB = b.emp?.birthDate || '';
+    if (bdA && bdB && bdA !== bdB) {
+      return bdA < bdB ? -1 : 1;
+    }
+  }
+
+  if (b.nextLevel !== a.nextLevel) return b.nextLevel - a.nextLevel;
+  return 0;
+};
+
 /**
  * 新指定職（補佐級II(班長)以上）への「昇任者一覧」と「昇格者一覧」を抽出する
  * - 昇任: 格付区分（部長級・次長級・課長級・補佐級）自体が上位へ上がる者
@@ -130,16 +151,16 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
   });
 
   promotionRows.sort((a, b) => {
-    if (b.baseRank !== a.baseRank) return b.baseRank - a.baseRank;
-    if (b.nextLevel !== a.nextLevel) return b.nextLevel - a.nextLevel;
+    const primary = compareByGradeAndAgeDesc(a, b);
+    if (primary !== 0) return primary;
     const gyDiff = (Number(b.gradeYears) || 0) - (Number(a.gradeYears) || 0);
     if (gyDiff !== 0) return gyDiff;
     return a.oldPost.localeCompare(b.oldPost, 'ja');
   });
 
   advancementRows.sort((a, b) => {
-    if (b.baseRank !== a.baseRank) return b.baseRank - a.baseRank;
-    if (b.nextLevel !== a.nextLevel) return b.nextLevel - a.nextLevel;
+    const primary = compareByGradeAndAgeDesc(a, b);
+    if (primary !== 0) return primary;
     const tyDiff = (Number(b.titleYears) || 0) - (Number(a.titleYears) || 0);
     if (tyDiff !== 0) return tyDiff;
     return a.oldPost.localeCompare(b.oldPost, 'ja');
