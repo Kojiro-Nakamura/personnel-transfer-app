@@ -140,11 +140,66 @@
   animation: ui-dept-jump-highlight 1.2s ease-out;
 }
 
+@keyframes ui-floating-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.floating-bar-shell {
+  animation: ui-floating-fade-in 0.12s ease-out both;
+  transition:
+    padding 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    bottom 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    border-radius 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.floating-bar-preview {
+  bottom: 40px;
+  padding: 2px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 8px 20px -4px rgba(15, 23, 42, 0.24),
+    0 2px 6px -1px rgba(15, 23, 42, 0.12);
+  pointer-events: none;
+}
+
+.floating-bar-expanded {
+  bottom: 26px;
+  padding: 16px 24px;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+}
+
+.floating-bar-header-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.16s ease-out;
+}
+
+.floating-bar-header-grid.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-in,
   .animate-in.zoom-in,
   .animate-in.zoom-in-95,
   .animate-floating-bar,
+  .floating-bar-shell,
+  .floating-bar-header-grid,
   .animate-slot-placed,
   .animate-dept-jump {
     animation: none !important;

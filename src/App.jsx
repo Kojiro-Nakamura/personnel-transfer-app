@@ -1,12 +1,12 @@
 import { getSnapshots, deleteSnapshot } from './utils/indexedDB.js';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
-  Users, AlertTriangle, X, Undo, Redo,
+  AlertTriangle, X, Undo, Redo,
   FolderOpen, Download, Copy, ZoomIn, ZoomOut, Edit2,
   ChevronsUp, ChevronsDown, Filter, Table, FileText, DownloadCloud, GitMerge, Maximize, TrendingUp
 } from 'lucide-react';
 import { useApp, AppProvider } from './contexts/AppContext.jsx';
-import { cx, getPromotedBgColorCode, getRemarkBgClass, calculateAge, generateGradeSummary, getEraFormattedYear } from './utils/helpers.js';
+import { cx, getPromotedBgColorCode, generateGradeSummary, getEraFormattedYear } from './utils/helpers.js';
 import { GRADE_OPTIONS, GRADE_LEVELS } from './constants/config.js';
 import { APP_VERSION } from './constants/version.js';
 import { validateEmployees, autoFixEmployees } from './utils/validation.js';
@@ -14,6 +14,7 @@ import { EmployeeModal } from './components/employee/EmployeeComponents.jsx';
 import { DepartmentBlock } from './components/department/DepartmentComponents.jsx';
 import { AppSidebar } from './components/layout/AppSidebar.jsx';
 import { DepartmentJumpMenu } from './components/layout/DepartmentJumpMenu.jsx';
+import { EmployeeFloatingBar } from './components/layout/EmployeeFloatingBar.jsx';
 import { NoteEditModal, EmployeeSelectModal, FileSaveModal, FileOpenModal, NameEditModal, DeleteConfirmModal, TitleChangeConfirmModal, BulkEditModal } from './components/modals/Modals.jsx';
 import { ValidationModal } from './components/modals/ValidationModal.jsx';
 import { PartialImportConfirmModal } from './components/modals/PartialImportConfirmModal.jsx';
@@ -25,7 +26,7 @@ import { DuplicateTabBlocker } from './components/common/DuplicateTabBlocker.jsx
 export const AppContent = () => {
   const app = useApp();
   const { 
-    zoom, departments, deptMap, selectedEmp, isPickingMode, pickingActionMode, setPickingActionMode,
+    zoom, departments, deptMap, selectedEmp, isPickingMode,
     employees, currentFileName, cancelSelection, setZoom, filterLevel, setFilterLevel, 
     undo, redo, canUndo, canRedo, handleRollOver, activePlanId, plans, openModal, mutations, modals, closeModal, 
     targetYear, setTargetYear, switchPlan, duplicatePlan, deletePlan, updatePlanName, collapsedDepts, expandDept, expandAll, collapseAll, 
@@ -190,7 +191,6 @@ export const AppContent = () => {
 
   const actZoom = zoom * 0.9; 
   const regDepts = departments.filter(d => d.type === 'regular'); 
-  const selEmp = selectedEmp ? employees.find(e => e.id === selectedEmp.id) : null;
   
   const currentSummary = useMemo(() => generateGradeSummary(employees, false), [employees]);
   const nextSummary = useMemo(() => generateGradeSummary(employees, true), [employees]);
@@ -437,7 +437,7 @@ export const AppContent = () => {
         <main className="absolute top-0 left-0 p-2 flex" style={{ transform: actZoom !== 1 ? `scale(${actZoom})` : 'none', transformOrigin: 'top left', width: `${100/actZoom}%`, height: `${100/actZoom}%` }}>
           <div className="flex flex-col md:flex-row gap-2 w-full h-full">
             <div ref={tableContainerRef} className={cx("flex-1 w-full bg-white rounded shadow-sm border border-slate-400 flex flex-col h-full overflow-hidden", tableWidthClasses)}>
-            <div ref={tableScrollRef} onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 bg-white relative", selectedEmp ? "pb-36" : "pb-4")}>
+            <div ref={tableScrollRef} onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 bg-white relative", selectedEmp ? "pb-36" : "pb-28")}>
               <div ref={tableStickyHeaderRef} className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs sticky top-0 z-30 shrink-0 shadow-sm">
                 <div className="w-[140px] p-2 border-r flex items-center justify-center text-slate-600">配置先</div>
                 <div className="flex-1 p-2 text-center border-r bg-slate-200/50 flex flex-col justify-center">
@@ -465,161 +465,8 @@ export const AppContent = () => {
       </main>
       </div>
       
-      {/* 職員をつかんでいる時のフローティングバー */}
-      {selectedEmp && selEmp && (() => {
-        const ys = selEmp.currentYears;
-        const sk = (selEmp.currentSkills || []).join('、');
-        const yd = sk ? `${ys}年(${sk})` : `${ys}年`;
-        const dispAge = calculateAge(selEmp.birthDate, targetYear - 1);
-
-        const nextYs = selEmp.nextYears;
-        const nextSk = (selEmp.nextSkills || []).join('＋');
-        const nextYd = nextSk ? `${nextYs}年(${nextSk})` : `${nextYs}年`;
-        const nextAge = calculateAge(selEmp.birthDate, targetYear);
-
-        const getAssignStr = (dId, gId, isNext) => {
-          if (dId === 'retired') return '退職';
-          if (!dId || dId === 'unassigned') return '未配置';
-          const nDept = departments.find(d => d.id === dId);
-          const nGroup = nDept && gId ? (nDept.groups || []).find(g => g.id === gId) : null;
-          const d = nDept ? (isNext ? (nDept.nextName || nDept.name) : nDept.name) : '';
-          const g = nGroup ? (isNext ? (nGroup.nextName || nGroup.name) : nGroup.name) : '';
-          
-          if (d === 'システム用ダミー') return '未配置';
-          let finalName = '';
-          if (d) finalName += d;
-          if (g) finalName += (finalName ? ' ' : '') + g;
-          return finalName || '未定';
-        };
-
-        let currDeptStr = getAssignStr(selEmp.currentDeptId, selEmp.currentGroupId, false);
-        let nextDeptStr = getAssignStr(selEmp.departmentId, selEmp.groupId, true);
-        
-        // Fallback for older formats or missing data
-        if (!selEmp.currentDeptId && selEmp.history) {
-           const currHist = selEmp.history.find(h => h.year === (targetYear - 1));
-           if (currHist && currHist.department) {
-             currDeptStr = currHist.department;
-           }
-        }
-
-
-        
-        const pickingGuideText =
-          pickingActionMode === 'swap'
-            ? '入れ替え先の職員枠（来年度・右列）または未配置カードをクリックしてください'
-            : pickingActionMode === 'chain'
-              ? '押し出す配置先の職員枠（来年度・右列）をクリックすると、元の職員を続けて掴みます'
-              : '来年度の配属先の枠をクリックしてください';
-
-        return (
-          <div id="app-floating-bar" className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-[#0F828C] text-white px-6 py-4 rounded-xl shadow-2xl z-[150] flex flex-col gap-3 border-2 border-white min-w-[540px] max-w-[95vw] animate-floating-bar">
-            <div className="flex justify-between items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
-                <Users className="w-5 h-5 text-amber-200 shrink-0" />
-                <span className="font-bold text-[13px] text-slate-50">{pickingGuideText}</span>
-                <div className="flex items-center bg-black/20 rounded-lg p-0.5 border border-white/25 ml-1 shrink-0" role="group" aria-label="配置モード">
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setPickingActionMode('assign'); }}
-                    className={cx(
-                      "px-2 py-0.5 rounded text-[11px] font-bold transition-colors",
-                      pickingActionMode === 'assign' ? "bg-white text-[#0F828C] shadow-sm" : "text-white/85 hover:text-white"
-                    )}
-                    title="選択した職員をそのまま配置します"
-                  >
-                    通常配置
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setPickingActionMode('swap'); }}
-                    className={cx(
-                      "px-2 py-0.5 rounded text-[11px] font-bold transition-colors",
-                      pickingActionMode === 'swap' ? "bg-indigo-500 text-white shadow-sm" : "text-white/85 hover:text-white"
-                    )}
-                    title="別の職員の枠をクリックして2人の来年度配置を入れ替えます"
-                  >
-                    入れ替え
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setPickingActionMode('chain'); }}
-                    className={cx(
-                      "px-2 py-0.5 rounded text-[11px] font-bold transition-colors",
-                      pickingActionMode === 'chain' ? "bg-fuchsia-500 text-white shadow-sm" : "text-white/85 hover:text-white"
-                    )}
-                    title="別職員の枠へ配置し、押し出された職員を続けて掴みます（玉突き異動）"
-                  >
-                    玉突き
-                  </button>
-                </div>
-                <button
-                  onClick={(e) => { e.stopPropagation(); openModal('emp', selEmp); }}
-                  className="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1 ml-1 rounded text-[11px] font-bold transition-colors flex items-center shadow-sm border border-sky-400"
-                  title="職員の情報を編集"
-                >
-                  <Edit2 className="w-3.5 h-3.5 mr-1" />
-                  職員情報を編集
-                </button>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button 
-                  onClick={cancelSelection} 
-                  className="bg-white text-[#0F828C] hover:bg-slate-100 px-4 py-1.5 rounded-full text-xs font-bold transition-colors shadow" 
-                  title="職員の選択をキャンセルする"
-                >
-                  キャンセル
-                </button>
-              </div>
-            </div>
-            <div className="bg-white text-slate-900 rounded px-3 py-2 flex flex-col gap-1 shadow-inner text-[11px]">
-              <div className="flex items-center gap-3 font-bold text-sm text-[#065084] border-b pb-1 mb-1 border-slate-200">
-                <span className="truncate flex-1" title={selEmp.name}>{selEmp.name}</span>
-              </div>
-              <div className="flex flex-col gap-0.5 text-slate-700">
-                <div className="flex gap-2 items-center">
-                  <span className="w-10 shrink-0 font-bold">今年度:</span>
-                  <span className="flex-1 truncate" title={`${currDeptStr}`}>{currDeptStr}</span>
-                  <span className="w-24 shrink-0 truncate" title={selEmp.currentTitle || '未定'}>{selEmp.currentTitle || '未定'}</span>
-                  <span className="w-28 shrink-0 truncate" title={selEmp.currentGrade || ''}>{selEmp.currentGrade || ''}</span>
-                  <span className={cx("w-20 shrink-0 text-right font-medium", ys >= 3 ? "text-rose-700 bg-rose-100 px-1 rounded" : "")} title={yd}>{yd}</span>
-                  <span className="w-10 shrink-0 text-right" title={dispAge !== '' ? `${dispAge}歳` : ''}>{dispAge !== '' ? `${dispAge}歳` : ''}</span>
-                  <span className="w-32 shrink-0 truncate ml-1" title={selEmp.currentEmploymentType || ''}><span className={cx(getRemarkBgClass(selEmp.currentEmploymentType) ? `${getRemarkBgClass(selEmp.currentEmploymentType)} text-black px-1 rounded` : "")}>{selEmp.currentEmploymentType || ''}</span></span>
-                </div>
-                <div className="flex gap-2 items-center text-blue-700">
-                  <span className="w-10 shrink-0 font-bold">来年度:</span>
-                  <span className="flex-1 truncate" title={`${nextDeptStr}`}>{nextDeptStr}</span>
-                  {selEmp.departmentId === 'retired' ? (
-                    <React.Fragment>
-                      <span className="w-24 shrink-0 truncate"></span>
-                      <span className="w-28 shrink-0 truncate"></span>
-                      <span className="w-20 shrink-0 text-right font-medium"></span>
-                      <span className="w-10 shrink-0 text-right" title={nextAge !== '' ? `${nextAge}歳` : ''}>{nextAge !== '' ? `${nextAge}歳` : ''}</span>
-                      <span className="w-32 shrink-0 truncate ml-1"></span>
-                    </React.Fragment>
-                  ) : (!selEmp.departmentId || selEmp.departmentId === 'unassigned') ? (
-                    <React.Fragment>
-                      <span className="w-24 shrink-0 truncate"></span>
-                      <span className="w-28 shrink-0 truncate"></span>
-                      <span className="w-20 shrink-0 text-right font-medium"></span>
-                      <span className="w-10 shrink-0 text-right" title={nextAge !== '' ? `${nextAge}歳` : ''}>{nextAge !== '' ? `${nextAge}歳` : ''}</span>
-                      <span className="w-32 shrink-0 truncate ml-1" title={selEmp.nextEmploymentType || ''}><span className={cx(getRemarkBgClass(selEmp.nextEmploymentType) ? `${getRemarkBgClass(selEmp.nextEmploymentType)} text-black px-1 rounded` : "")}>{selEmp.nextEmploymentType || ''}</span></span>
-                    </React.Fragment>
-                  ) : (
-                    <React.Fragment>
-                      <span className="w-24 shrink-0 truncate" title={selEmp.nextTitle || '未定'}>{selEmp.nextTitle || '未定'}</span>
-                      <span className="w-28 shrink-0 truncate" title={selEmp.nextGrade || ''}>{selEmp.nextGrade || ''}</span>
-                      <span className={cx("w-20 shrink-0 text-right font-medium", nextYs >= 3 ? "text-rose-700 bg-rose-100 px-1 rounded" : "")} title={nextYd}>{nextYd}</span>
-                      <span className="w-10 shrink-0 text-right" title={nextAge !== '' ? `${nextAge}歳` : ''}>{nextAge !== '' ? `${nextAge}歳` : ''}</span>
-                      <span className="w-32 shrink-0 truncate ml-1" title={selEmp.nextEmploymentType || ''}><span className={cx(getRemarkBgClass(selEmp.nextEmploymentType) ? `${getRemarkBgClass(selEmp.nextEmploymentType)} text-black px-1 rounded` : "")}>{selEmp.nextEmploymentType || ''}</span></span>
-                    </React.Fragment>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {/* 職員ホバー時／選択時のフローティングバー */}
+      <EmployeeFloatingBar />
 
       {/* モーダル群の配置 */}
       <NoteEditModal isOpen={modals.note.isOpen} onClose={() => closeModal('note')} onSave={text => mutations.setNote(modals.note.data?.targetId, text)} data={modals.note.data} />

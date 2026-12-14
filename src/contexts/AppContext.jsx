@@ -16,6 +16,7 @@ function createHoverStore() {
   let isScrolling = false;
   let scrollTimer = null;
   const listenersById = new Map();
+  const anyListeners = new Set();
 
   const notifyId = (id) => {
     if (!id) return;
@@ -23,6 +24,10 @@ function createHoverStore() {
     if (set) {
       set.forEach((fn) => fn());
     }
+  };
+
+  const notifyAny = () => {
+    anyListeners.forEach((fn) => fn());
   };
 
   return {
@@ -34,11 +39,13 @@ function createHoverStore() {
       currentId = nextId;
       notifyId(prevId);
       notifyId(nextId);
+      notifyAny();
     },
     clearHoveredIdIfMatch: (id) => {
       if (currentId !== id) return;
       currentId = null;
       notifyId(id);
+      notifyAny();
     },
     markScrolling: () => {
       isScrolling = true;
@@ -46,6 +53,7 @@ function createHoverStore() {
         const prevId = currentId;
         currentId = null;
         notifyId(prevId);
+        notifyAny();
       }
       if (scrollTimer) clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
@@ -68,6 +76,12 @@ function createHoverStore() {
           if (s.size === 0) listenersById.delete(id);
         }
       };
+    },
+    subscribeAny: (callback) => {
+      anyListeners.add(callback);
+      return () => {
+        anyListeners.delete(callback);
+      };
     }
   };
 }
@@ -82,6 +96,20 @@ export const useIsEmpHovered = (empId) => {
   const getSnapshot = useCallback(
     () => !!(empId && hoverStore && hoverStore.getHoveredId() === empId),
     [hoverStore, empId]
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+};
+
+export const useHoveredEmpId = () => {
+  const app = useContext(AppContext);
+  const hoverStore = app?.hoverStore;
+  const subscribe = useCallback(
+    (cb) => (hoverStore ? hoverStore.subscribeAny(cb) : NOOP_UNSUBSCRIBE),
+    [hoverStore]
+  );
+  const getSnapshot = useCallback(
+    () => (hoverStore ? hoverStore.getHoveredId() : null),
+    [hoverStore]
   );
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };
