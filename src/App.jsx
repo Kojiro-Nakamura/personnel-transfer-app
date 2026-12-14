@@ -148,10 +148,10 @@ export const AppContent = () => {
     if (!autoFit) return;
     const calculateFit = () => {
       const W = window.innerWidth;
-      // 基準幅を少し広めに設定（1300 -> 1400強程度を想定）して、やや小さめにフィットさせる
-      let baseZoom = W / 1300;
-      // 10%刻み（0.1単位）で切り捨てて、画面に確実に収まるようにする
-      let newZoom = Math.floor(baseZoom * 10) / 10;
+      // テーブルのTier 4幅(1600px)＋サイドバー(300px)＋余白がactZoom(=zoom*0.9)時に収まる基準幅(1750px)で算出
+      const baseZoom = W / 1750;
+      // 10%刻み（0.1単位）で切り捨てて、画面に確実に収まるようにする（浮動小数点誤差を回避）
+      let newZoom = Math.floor(baseZoom * 10 + 1e-9) / 10;
       
       if (newZoom > 1.0) newZoom = 1.0;
       if (newZoom < 0.4) newZoom = 0.4;
@@ -305,28 +305,28 @@ export const AppContent = () => {
 
       {/* 画面上部ヘッダー（操作パネル） */}
       <header id="app-header" className="bg-[#3972ac] text-white shadow-md z-40 sticky top-0 border-b border-[#2d5f91]">
-        <div className="flex justify-between items-center p-2 border-b border-[#4d86c2]">
-          <div className="flex items-center gap-3">
-            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Logo" className="w-7 h-7 rounded shadow-sm" />
-            <div className="flex items-center bg-white/20 border border-white/30 rounded overflow-hidden p-1">
-              <input type="number" value={targetYear} onChange={(e) => { setTargetYear(Number(e.target.value)); markDirty(); }} className="w-20 bg-transparent text-center text-sm font-bold text-white outline-none always-show-spinners" title="対象年度" />
+        <div className="flex justify-between items-center gap-2 px-2 py-1.5 border-b border-[#4d86c2] overflow-x-auto">
+          <div className="flex items-center gap-2 shrink-0">
+            <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Logo" className="w-7 h-7 rounded shadow-sm shrink-0" />
+            <div className="flex items-center bg-white/20 border border-white/30 rounded overflow-hidden px-1 py-0.5 shrink-0">
+              <input type="number" value={targetYear} onChange={(e) => { setTargetYear(Number(e.target.value)); markDirty(); }} className="w-[68px] bg-transparent text-center text-sm font-bold text-white outline-none always-show-spinners" title="対象年度" />
             </div>
-            <h1 className="text-base font-bold text-white flex items-center gap-2">
-              <span>年度(R{targetYear - 2018})人事異動案</span>
-              <span className="text-xs font-normal bg-white/20 text-white/90 px-1.5 py-0.5 rounded border border-white/20 font-mono tracking-tight" title={`バージョン: ${APP_VERSION}`}>{APP_VERSION}</span>
+            <h1 className="text-sm 2xl:text-base font-bold text-white flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <span className="whitespace-nowrap">年度(R{targetYear - 2018})人事異動案</span>
+              <span className="text-[11px] 2xl:text-xs font-normal bg-white/20 text-white/90 px-1.5 py-0.5 rounded border border-white/20 font-mono tracking-tight whitespace-nowrap shrink-0" title={`バージョン: ${APP_VERSION}`}>{APP_VERSION}</span>
             </h1>
           </div>
-          <div className="flex gap-2 items-center">
-            <div className="flex items-center bg-white/10 border border-white/20 rounded overflow-hidden mr-1">
-              <button onClick={() => { setAutoFit(!autoFit); }} className={cx("p-1.5 transition-colors border-r border-white/20", autoFit ? "text-amber-300 bg-white/10" : "text-white hover:bg-white/20")} title="画面幅に自動フィット"><Maximize className="w-4 h-4"/></button>
-              <button onClick={() => { setAutoFit(false); setZoom(z => Math.max(0.4, z - 0.1)); }} className="p-1.5 hover:bg-white/20 text-white transition-colors" title="縮小"><ZoomOut className="w-4 h-4"/></button>
-              <span className="text-xs font-bold w-10 text-center text-white" title="現在の表示倍率">{Math.round(zoom * 100)}%</span>
-              <button onClick={() => { setAutoFit(false); setZoom(z => Math.min(1.5, z + 0.1)); }} className="p-1.5 hover:bg-white/20 text-white transition-colors" title="拡大"><ZoomIn className="w-4 h-4"/></button>
+          <div className="flex gap-1.5 2xl:gap-2 items-center shrink-0">
+            <div className="flex items-center bg-white/10 border border-white/20 rounded overflow-hidden shrink-0">
+              <button onClick={() => { setAutoFit(!autoFit); }} className={cx("p-1.5 transition-colors border-r border-white/20", autoFit ? "text-amber-300 bg-white/10" : "text-white hover:bg-white/20")} title="画面幅に自動フィット"><Maximize className="w-3.5 h-3.5"/></button>
+              <button onClick={() => { setAutoFit(false); setZoom(z => Math.max(0.4, Math.round((z - 0.1) * 10) / 10)); }} className="p-1.5 hover:bg-white/20 text-white transition-colors" title="縮小"><ZoomOut className="w-3.5 h-3.5"/></button>
+              <span className="text-xs font-bold w-9 text-center text-white whitespace-nowrap tabular-nums" title="現在の表示倍率">{Math.round(zoom * 100)}%</span>
+              <button onClick={() => { setAutoFit(false); setZoom(z => Math.min(1.5, Math.round((z + 0.1) * 10) / 10)); }} className="p-1.5 hover:bg-white/20 text-white transition-colors" title="拡大"><ZoomIn className="w-3.5 h-3.5"/></button>
             </div>
             
-            <div className="flex gap-0.5">
-              <button onClick={undo} disabled={!canUndo} className="p-1.5 bg-white/10 hover:bg-white/20 text-white disabled:bg-white/5 active:scale-95 transition-all disabled:opacity-50 rounded" title="直前の操作を取り消す(元に戻す)"><Undo className="w-4 h-4"/></button>
-              <button onClick={redo} disabled={!canRedo} className="p-1.5 bg-white/10 hover:bg-white/20 text-white disabled:bg-white/5 active:scale-95 transition-all disabled:opacity-50 rounded" title="取り消した操作をやり直す"><Redo className="w-4 h-4"/></button>
+            <div className="flex gap-0.5 shrink-0">
+              <button onClick={undo} disabled={!canUndo} className="p-1.5 bg-white/10 hover:bg-white/20 text-white disabled:bg-white/5 active:scale-95 transition-all disabled:opacity-50 rounded" title="直前の操作を取り消す(元に戻す)"><Undo className="w-3.5 h-3.5"/></button>
+              <button onClick={redo} disabled={!canRedo} className="p-1.5 bg-white/10 hover:bg-white/20 text-white disabled:bg-white/5 active:scale-95 transition-all disabled:opacity-50 rounded" title="取り消した操作をやり直す"><Redo className="w-3.5 h-3.5"/></button>
             </div>
             <button onClick={() => {
                 const { fixes } = autoFixEmployees(employees, targetYear, departments);
@@ -336,29 +336,29 @@ export const AppContent = () => {
                 } else {
                   openModal('validation');
                 }
-            }} className="bg-yellow-500/30 hover:bg-yellow-500/50 border border-yellow-300 text-yellow-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="職員データの矛盾（昇進年度や経過年数など）をチェックする"><AlertTriangle className="w-4 h-4 mr-1" />矛盾チェック</button>
-            <button onClick={() => openModal('chainTransfer')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="玉突き異動表（つなぎ表）を表示する"><GitMerge className="w-4 h-4 mr-1" />つなぎ表</button>
-            <button onClick={handleOpenRecruitmentSim} className="bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-300 text-indigo-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="現在表示中の案をもとに中長期採用計画・人員構成シミュレーターを別ウィンドウで開く"><TrendingUp className="w-4 h-4 mr-1" />採用計画</button>
-            <button onClick={() => openModal('saveFile', { type: 'org', defaultName: currentFileName ? currentFileName.replace('.json', '') + '_人事異動案' + filterSuffix : baseFileName + '_人事異動案' + filterSuffix, options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }], showCountToggle: true, defaultShowCount: true })} className="bg-emerald-500/30 hover:emerald-500/50 border border-emerald-300 text-emerald-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold" title="現在の人事異動案をファイルとして保存する"><Table className="w-4 h-4 mr-1" />人事異動案</button>
+            }} className="bg-yellow-500/30 hover:bg-yellow-500/50 border border-yellow-300 text-yellow-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="職員データの矛盾（昇進年度や経過年数など）をチェックする"><AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />矛盾チェック</button>
+            <button onClick={() => openModal('chainTransfer')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="玉突き異動表（つなぎ表）を表示する"><GitMerge className="w-3.5 h-3.5 mr-1 shrink-0" />つなぎ表</button>
+            <button onClick={handleOpenRecruitmentSim} className="bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-300 text-indigo-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="現在表示中の案をもとに中長期採用計画・人員構成シミュレーターを別ウィンドウで開く"><TrendingUp className="w-3.5 h-3.5 mr-1 shrink-0" />採用計画</button>
+            <button onClick={() => openModal('saveFile', { type: 'org', defaultName: currentFileName ? currentFileName.replace('.json', '') + '_人事異動案' + filterSuffix : baseFileName + '_人事異動案' + filterSuffix, options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }], showCountToggle: true, defaultShowCount: true })} className="bg-emerald-500/30 hover:bg-emerald-500/50 border border-emerald-300 text-emerald-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="現在の人事異動案をファイルとして保存する"><Table className="w-3.5 h-3.5 mr-1 shrink-0" />人事異動案</button>
             <button
               onClick={() => openModal('saveFile', { type: 'json', defaultName: currentFileName ? currentFileName.replace('.json', '') : baseFileName })}
-              className="relative bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-300 text-cyan-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold"
+              className="relative bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-300 text-cyan-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0"
               title={hasUnsavedChanges ? "未保存の変更があります。クリックしてJSONファイルとして保存します" : "現在のデータをJSONファイルとして保存する"}
             >
-              <DownloadCloud className="w-4 h-4 mr-1" />保存
+              <DownloadCloud className="w-3.5 h-3.5 mr-1 shrink-0" />保存
               {hasUnsavedChanges && (
-                <span className="ml-1.5 w-2 h-2 rounded-full bg-amber-300 ring-2 ring-amber-300/40" aria-label="未保存の変更あり" />
+                <span className="ml-1.5 w-2 h-2 rounded-full bg-amber-300 ring-2 ring-amber-300/40 shrink-0" aria-label="未保存の変更あり" />
               )}
             </button>
-            <button onClick={() => openModal('openFile')} className="bg-slate-400/30 hover:bg-slate-400/50 border border-slate-300 text-slate-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm" title="保存したデータを読み込む"><FolderOpen className="w-4 h-4 mr-1" />開く</button>
+            <button onClick={() => openModal('openFile')} className="bg-slate-400/30 hover:bg-slate-400/50 border border-slate-300 text-slate-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm whitespace-nowrap shrink-0" title="保存したデータを読み込む"><FolderOpen className="w-3.5 h-3.5 mr-1 shrink-0" />開く</button>
             <input type="file" accept=".json" className="hidden" ref={partialImportInputRef} onChange={handlePartialImport} />
-            <button onClick={() => partialImportInputRef.current?.click()} className="bg-orange-500/30 hover:bg-orange-500/50 border border-orange-300 text-orange-50 active:scale-95 transition-all px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm" title="他のJSONファイルから「特記事項」「配属希望」「特殊事情」の3項目のみを読み込んで上書きします（氏名・職員番号で突合）"><Download className="w-4 h-4 mr-1" />一部インポート</button>
+            <button onClick={() => partialImportInputRef.current?.click()} className="bg-orange-500/30 hover:bg-orange-500/50 border border-orange-300 text-orange-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm whitespace-nowrap shrink-0" title="他のJSONファイルから「特記事項」「配属希望」「特殊事情」の3項目のみを読み込んで上書きします（氏名・職員番号で突合）"><Download className="w-3.5 h-3.5 mr-1 shrink-0" />一部インポート</button>
           </div>
         </div>
         <div className="flex justify-between items-center gap-2 bg-[#3972ac] px-2 pt-2 border-b border-[#2d5f91]">
           <div className="flex gap-1 overflow-x-auto items-center min-w-0">
             {plans.map(p => (
-              <div key={p.id} onClick={() => switchPlan(p.id)} className={cx("group relative flex items-center gap-1.5 px-4 py-2 rounded-t-lg text-sm font-bold cursor-pointer transition-colors max-w-[200px]", p.id === activePlanId ? "bg-slate-200 text-[#3972ac] shadow-sm z-10" : "bg-transparent text-white/70 hover:bg-white/10")} title="この案を表示する">
+              <div key={p.id} onClick={() => switchPlan(p.id)} className={cx("group relative flex items-center gap-1.5 px-4 py-2 rounded-t-lg text-sm font-bold cursor-pointer transition-colors max-w-[200px] shrink-0", p.id === activePlanId ? "bg-slate-200 text-[#3972ac] shadow-sm z-10" : "bg-transparent text-white/70 hover:bg-white/10")} title="この案を表示する">
                 <span className="truncate flex-1" title={p.name}>{p.name}</span>
                 {p.id === activePlanId && (
                   <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100">
@@ -368,15 +368,15 @@ export const AppContent = () => {
                 )}
               </div>
             ))}
-            <button onClick={duplicatePlan} className="flex items-center gap-1 px-4 py-2 text-white/80 hover:text-white text-sm font-bold transition-colors shrink-0" title="現在の案を複製して別案を作成する"><Copy className="w-4 h-4" /> 複製</button>
-            {currentFileName && <div className="flex items-center ml-2 px-3 py-1 bg-white/20 text-white shadow-sm rounded-full text-[11px] select-none shrink-0"><FileText className="w-3 h-3 mr-1" />{currentFileName}</div>}
+            <button onClick={duplicatePlan} className="flex items-center gap-1 px-4 py-2 text-white/80 hover:text-white text-sm font-bold transition-colors whitespace-nowrap shrink-0" title="現在の案を複製して別案を作成する"><Copy className="w-4 h-4" /> 複製</button>
+            {currentFileName && <div className="flex items-center ml-2 px-3 py-1 bg-white/20 text-white shadow-sm rounded-full text-[11px] select-none max-w-[200px] 2xl:max-w-[320px] whitespace-nowrap shrink-0" title={currentFileName}><FileText className="w-3 h-3 mr-1 shrink-0" /><span className="truncate">{currentFileName}</span></div>}
             {hasUnsavedChanges && (
-              <div className="flex items-center ml-1.5 px-2 py-0.5 bg-amber-400/25 border border-amber-300/60 text-amber-100 rounded-full text-[11px] font-bold select-none shrink-0" title="最後のJSON保存または読み込み以降に未保存の変更があります">
+              <div className="flex items-center ml-1.5 px-2 py-0.5 bg-amber-400/25 border border-amber-300/60 text-amber-100 rounded-full text-[11px] font-bold select-none whitespace-nowrap shrink-0" title="最後のJSON保存または読み込み以降に未保存の変更があります">
                 未保存
               </div>
             )}
           </div>
-          <div className="flex gap-2 pb-1.5 items-center shrink-0">
+          <div className="flex gap-1.5 2xl:gap-2 pb-1.5 items-center shrink-0">
             <DepartmentJumpMenu
               departments={departments}
               deptMap={deptMap}
@@ -412,10 +412,10 @@ export const AppContent = () => {
                 ))}
               </select>
             </div>
-            <button onClick={() => openModal('dept')} className="bg-sky-500/30 hover:bg-sky-500/50 border border-sky-300 text-sky-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold" title="新しい部署を追加する">部署+</button>
-            <button onClick={() => openModal('emp')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold" title="新しい職員を追加する">職員+</button>
-            <button onClick={() => openModal('bulkEdit')} className="bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300 text-amber-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold" title="職員データの一括編集やCSVファイルの読み込みを行う">職員一括編集</button>
-            <button onClick={() => openModal('rollOver')} className="bg-rose-500/40 hover:bg-rose-500/60 border border-rose-300 text-rose-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold ml-2" title="来年度の配置を今年度に確定し、新しい年度へ移行する">次年度移行</button>
+            <button onClick={() => openModal('dept')} className="bg-sky-500/30 hover:bg-sky-500/50 border border-sky-300 text-sky-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold whitespace-nowrap shrink-0" title="新しい部署を追加する">部署+</button>
+            <button onClick={() => openModal('emp')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold whitespace-nowrap shrink-0" title="新しい職員を追加する">職員+</button>
+            <button onClick={() => openModal('bulkEdit')} className="bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300 text-amber-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold whitespace-nowrap shrink-0" title="職員データの一括編集やCSVファイルの読み込みを行う">職員一括編集</button>
+            <button onClick={() => openModal('rollOver')} className="bg-rose-500/40 hover:bg-rose-500/60 border border-rose-300 text-rose-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold ml-1 2xl:ml-2 whitespace-nowrap shrink-0" title="来年度の配置を今年度に確定し、新しい年度へ移行する">次年度移行</button>
           </div>
         </div>
       </header>
