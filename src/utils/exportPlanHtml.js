@@ -559,7 +559,7 @@ export function buildPlanStandaloneHtml({
 
     .page-shell {
       width: 100%;
-      padding-bottom: 68px;
+      padding-bottom: 84px;
     }
 
     /* ===== Top Sticky Bar ===== */
@@ -1359,7 +1359,7 @@ export function buildPlanStandaloneHtml({
       bottom: 10px;
       transform: translateX(-50%);
       z-index: 60;
-      width: min(95vw, 760px);
+      width: min(95vw, 800px);
       background: rgba(15, 23, 42, 0.95);
       color: #f8fafc;
       border: 1px solid rgba(148, 163, 184, 0.35);
@@ -1381,23 +1381,60 @@ export function buildPlanStandaloneHtml({
     .tracker-info {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 10px;
       flex-wrap: wrap;
-      font-size: 11.5px;
+      font-size: 12px;
       min-width: 0;
+      flex: 1 1 auto;
     }
 
     .tracker-name {
       font-weight: 700;
       font-size: 13px;
       color: #fde047;
+      white-space: nowrap;
     }
 
-    .tracker-loc {
-      background: rgba(255, 255, 255, 0.12);
-      padding: 1px 6px;
-      border-radius: 4px;
+    .tracker-transfer {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .tracker-line {
+      display: flex;
+      align-items: baseline;
+      line-height: 1.4;
+    }
+
+    .tracker-era {
+      flex: 0 0 auto;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tracker-era.is-curr {
+      color: #fde68a;
+    }
+
+    .tracker-era.is-next {
+      color: #7dd3fc;
+    }
+
+    .tracker-text {
       font-weight: 600;
+      color: #f8fafc;
+      word-break: break-word;
+    }
+
+    .tracker-none {
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      white-space: nowrap;
     }
 
     .tracker-extra {
@@ -1439,66 +1476,6 @@ export function buildPlanStandaloneHtml({
     }
     .flash-target {
       animation: flashRow 1.2s ease-out;
-    }
-
-    /* ===== Hover Transfer Popup ===== */
-    .emp-tooltip {
-      position: fixed;
-      top: 0;
-      left: 0;
-      z-index: 80;
-      pointer-events: none;
-      max-width: min(480px, calc(100vw - 16px));
-      padding: 7px 11px;
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.96);
-      color: #f8fafc;
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.32);
-      font-size: 12px;
-      line-height: 1.5;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      display: none;
-    }
-
-    .emp-tooltip.visible {
-      display: block;
-    }
-
-    .emp-tip-row {
-      display: flex;
-      align-items: baseline;
-    }
-
-    .emp-tip-row + .emp-tip-row {
-      margin-top: 2px;
-    }
-
-    .emp-tip-era {
-      flex: 0 0 auto;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .emp-tip-era.is-curr {
-      color: #fde68a;
-    }
-
-    .emp-tip-era.is-next {
-      color: #7dd3fc;
-    }
-
-    .emp-tip-text {
-      font-weight: 600;
-      white-space: normal;
-      word-break: break-word;
-    }
-
-    .emp-tip-none {
-      font-weight: 700;
-      color: #e2e8f0;
-      white-space: nowrap;
     }
 
     /* ===== Responsive View Mode Switching ===== */
@@ -1559,7 +1536,6 @@ export function buildPlanStandaloneHtml({
       .filter-status,
       .mobile-table-wrap,
       .tracker-bar,
-      .emp-tooltip,
       .print-hide {
         display: none !important;
       }
@@ -1797,9 +1773,6 @@ export function buildPlanStandaloneHtml({
         <button type="button" class="tracker-close" id="trackerCloseBtn" title="解除">✕</button>
       </div>
     </div>
-
-    <!-- Employee Transfer Hover Popup -->
-    <div class="emp-tooltip print-hide" id="empTooltip" role="tooltip" aria-hidden="true"></div>
   </div>
 
   <script id="plan-payload" type="application/json">${safeJsonForHtmlScript(payload)}</script>
@@ -1830,6 +1803,7 @@ export function buildPlanStandaloneHtml({
         viewMode: 'auto',
         orientation: 'portrait',
         selectedEmpId: null,
+        hoveredEmpId: null,
         summaryCollapsed: window.innerWidth < 700
       };
 
@@ -2043,8 +2017,6 @@ export function buildPlanStandaloneHtml({
           var n = r.next;
           var cAttr = c && c.id ? ' data-emp-id="' + esc(c.id) + '"' : '';
           var nAttr = !r.isAbolished && n && n.id ? ' data-emp-id="' + esc(n.id) + '"' : '';
-          var cNameAttr = c && c.id && c.name ? ' data-emp-name="1"' : '';
-          var nNameAttr = !r.isAbolished && n && n.id && n.name ? ' data-emp-name="1"' : '';
           var cSel = (c && state.selectedEmpId && c.id === state.selectedEmpId) ? ' emp-selected' : '';
           var nSel = (n && state.selectedEmpId && n.id === state.selectedEmpId) ? ' emp-selected' : '';
 
@@ -2072,12 +2044,12 @@ export function buildPlanStandaloneHtml({
               '<td class="c-wish wish-col" title="' + esc(r.desired) + '">' + wishDisp + '</td>' +
               '<td class="c-wish wish-col" title="' + esc(r.special) + '">' + specDisp + '</td>' +
               '<td class="c-center' + cTransferCls + cSel + '"' + cAttr + ' title="' + esc(c ? c.title : '') + '">' + esc(c ? c.title : '') + '</td>' +
-              '<td class="c-name' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + cNameAttr + '>' + esc(c ? c.name : '') + '</td>' +
+              '<td class="c-name' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + '>' + esc(c ? c.name : '') + '</td>' +
               '<td class="c-grade' + cTransferCls + cSel + '"' + cAttr + ' title="' + esc(c ? c.grade : '') + '">' + esc(c ? c.shortGrade : '') + '</td>' +
               '<td class="c-years' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.years : '') + '</td>' +
               '<td class="c-age b-right-med' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.age : '') + '</td>' +
               '<td class="c-center' + nSel + '"' + nAttr + nPromoStyle + ' title="' + esc(nextTitleVal) + '">' + esc(nextTitleVal) + '</td>' +
-              '<td class="c-name' + nTempCls + abolishedCls + nSel + '"' + nAttr + nNameAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
+              '<td class="c-name' + nTempCls + abolishedCls + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
               '<td class="c-grade' + nSel + '"' + nAttr + nPromoStyle + ' title="' + esc(n ? n.grade : '') + '">' + esc(nextGradeVal) + '</td>' +
               '<td class="c-years' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextYearsVal) + '</td>' +
               '<td class="c-age' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextAgeVal) + '</td>' +
@@ -2132,8 +2104,6 @@ export function buildPlanStandaloneHtml({
           var n = r.next;
           var cAttr = c && c.id ? ' data-emp-id="' + esc(c.id) + '"' : '';
           var nAttr = !r.isAbolished && n && n.id ? ' data-emp-id="' + esc(n.id) + '"' : '';
-          var cNameAttr = c && c.id && c.name ? ' data-emp-name="1"' : '';
-          var nNameAttr = !r.isAbolished && n && n.id && n.name ? ' data-emp-name="1"' : '';
           var cSel = (c && state.selectedEmpId && c.id === state.selectedEmpId) ? ' emp-selected' : '';
           var nSel = (n && state.selectedEmpId && n.id === state.selectedEmpId) ? ' emp-selected' : '';
 
@@ -2154,12 +2124,12 @@ export function buildPlanStandaloneHtml({
           html.push(
             '<tr' + trCls + '>' +
               '<td class="m-title-cell' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.title : '') + '</td>' +
-              '<td class="m-name-cell' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + cNameAttr + '>' + esc(c ? c.name : '') + '</td>' +
+              '<td class="m-name-cell' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + '>' + esc(c ? c.name : '') + '</td>' +
               '<td class="m-grade-cell' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.shortGrade : '') + '</td>' +
               '<td class="m-years-cell' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.years : '') + '</td>' +
               '<td class="m-age-cell mid-div' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.age : '') + '</td>' +
               '<td class="m-title-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextTitleVal) + '</td>' +
-              '<td class="m-name-cell' + nTempCls + abolishedCls + nSel + '"' + nAttr + nNameAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
+              '<td class="m-name-cell' + nTempCls + abolishedCls + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
               '<td class="m-grade-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextGradeVal) + '</td>' +
               '<td class="m-years-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextYearsVal) + '</td>' +
               '<td class="m-age-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextAgeVal) + '</td>' +
@@ -2262,13 +2232,30 @@ export function buildPlanStandaloneHtml({
         updateTrackerBar();
       }
 
+      function getActiveTrackerEmpId() {
+        return state.hoveredEmpId || state.selectedEmpId || null;
+      }
+
       function updateTrackerBar() {
         var bar = document.getElementById('trackerBar');
-        if (!state.selectedEmpId || !PAYLOAD.empMeta[state.selectedEmpId]) {
+        var empId = getActiveTrackerEmpId();
+        if (!empId || !PAYLOAD.empMeta[empId]) {
           bar.classList.remove('visible');
           return;
         }
-        var m = PAYLOAD.empMeta[state.selectedEmpId];
+        var m = PAYLOAD.empMeta[empId];
+        var transferHtml = '';
+        if (m.isNoTransfer) {
+          transferHtml = '<span class="tracker-none">異動なし</span>';
+        } else {
+          var currEra = PAYLOAD.currEraShort || '';
+          var nextEra = PAYLOAD.nextEraShort || '';
+          transferHtml =
+            '<div class="tracker-transfer">' +
+              '<div class="tracker-line"><span class="tracker-era is-curr">' + esc(currEra) + '：</span><span class="tracker-text">' + esc(m.currTransfer || m.currLoc || '') + '</span></div>' +
+              '<div class="tracker-line"><span class="tracker-era is-next">' + esc(nextEra) + '：</span><span class="tracker-text">' + esc(m.nextTransfer || m.nextLoc || '') + '</span></div>' +
+            '</div>';
+        }
         var extraParts = [];
         if (m.desired) extraParts.push(m.desired);
         if (m.special) extraParts.push(m.special);
@@ -2276,16 +2263,14 @@ export function buildPlanStandaloneHtml({
 
         document.getElementById('trackerInfo').innerHTML =
           '<span class="tracker-name">' + esc(m.name) + (m.currAge ? ' (' + esc(m.currAge) + ')' : '') + '</span>' +
-          '<span class="tracker-loc">今: ' + esc(m.currLoc) + '</span>' +
-          '<span>→</span>' +
-          '<span class="tracker-loc">来: ' + esc(m.nextLoc) + '</span>' +
+          transferHtml +
           extraHtml;
 
         bar.classList.add('visible');
       }
 
       function renderAll() {
-        hideEmpTooltip();
+        state.hoveredEmpId = null;
         var visibleRows = PAYLOAD.rows.filter(rowMatchesFilters);
         renderPcTable(visibleRows);
         renderMobileTable(visibleRows);
@@ -2299,10 +2284,11 @@ export function buildPlanStandaloneHtml({
       }
 
       function jumpToEmpSide(isNext) {
-        if (!state.selectedEmpId) return;
+        var empId = getActiveTrackerEmpId();
+        if (!empId) return;
         var isMob = isMobileTableVisible();
         var container = isMob ? document.getElementById('mobileTableWrap') : document.getElementById('pcTableWrap');
-        var cells = container.querySelectorAll('td[data-emp-id="' + cssEsc(state.selectedEmpId) + '"]');
+        var cells = container.querySelectorAll('td[data-emp-id="' + cssEsc(empId) + '"]');
         var target = null;
         for (var i = 0; i < cells.length; i++) {
           var ci = cells[i].cellIndex;
@@ -2324,101 +2310,19 @@ export function buildPlanStandaloneHtml({
         }
       }
 
-      function setHoverEmp(empId) {
-        document.querySelectorAll('.emp-hover').forEach(function(el) { el.classList.remove('emp-hover'); });
-        if (!empId) return;
-        document.querySelectorAll('[data-emp-id="' + cssEsc(empId) + '"]').forEach(function(el) {
-          el.classList.add('emp-hover');
-        });
-      }
-
-      var empTooltipEl = null;
-      var activeTooltipEmpId = null;
-      var activeTooltipAnchor = null;
       var lastTouchTs = 0;
 
-      function getEmpTooltipEl() {
-        if (!empTooltipEl) empTooltipEl = document.getElementById('empTooltip');
-        return empTooltipEl;
-      }
-
-      function hideEmpTooltip() {
-        var el = getEmpTooltipEl();
-        activeTooltipEmpId = null;
-        activeTooltipAnchor = null;
-        if (el) {
-          el.classList.remove('visible');
-          el.setAttribute('aria-hidden', 'true');
+      function setHoverEmp(empId) {
+        var nextId = empId || null;
+        if (state.hoveredEmpId === nextId) return;
+        state.hoveredEmpId = nextId;
+        document.querySelectorAll('.emp-hover').forEach(function(el) { el.classList.remove('emp-hover'); });
+        if (nextId) {
+          document.querySelectorAll('[data-emp-id="' + cssEsc(nextId) + '"]').forEach(function(el) {
+            el.classList.add('emp-hover');
+          });
         }
-      }
-
-      function positionEmpTooltip(anchorEl) {
-        var el = getEmpTooltipEl();
-        if (!el || !anchorEl) return;
-        el.style.left = '0px';
-        el.style.top = '0px';
-
-        var rect = anchorEl.getBoundingClientRect();
-        var vw = window.innerWidth || document.documentElement.clientWidth;
-        var vh = window.innerHeight || document.documentElement.clientHeight;
-        var tipW = el.offsetWidth;
-        var tipH = el.offsetHeight;
-        var pad = 8;
-
-        var topBar = document.getElementById('topBar');
-        var safeTop = topBar ? Math.max(0, topBar.getBoundingClientRect().bottom) : 0;
-        var theadEl = document.getElementById(isMobileTableVisible() ? 'mobThead' : 'pcThead');
-        if (theadEl) {
-          var theadPos = window.getComputedStyle(theadEl).position;
-          if (theadPos === 'sticky' || theadPos === 'fixed') {
-            safeTop = Math.max(safeTop, Math.max(0, theadEl.getBoundingClientRect().bottom));
-          }
-        }
-        safeTop += 4;
-
-        var left = rect.left + (rect.width - tipW) / 2;
-        if (left + tipW > vw - pad) left = vw - tipW - pad;
-        if (left < pad) left = pad;
-
-        var top = rect.top - tipH - 8;
-        if (top < safeTop) {
-          top = rect.bottom + 8;
-          if (top + tipH > vh - pad) {
-            top = Math.max(pad, Math.min(rect.top - tipH - 8, vh - tipH - pad));
-          }
-        }
-        if (top + tipH > vh - pad) top = Math.max(pad, vh - tipH - pad);
-        if (top < pad) top = pad;
-
-        el.style.left = Math.round(left) + 'px';
-        el.style.top = Math.round(top) + 'px';
-      }
-
-      function showEmpTooltip(empId, anchorEl) {
-        var el = getEmpTooltipEl();
-        if (!el) return;
-        var m = empId ? PAYLOAD.empMeta[empId] : null;
-        if (!m) {
-          hideEmpTooltip();
-          return;
-        }
-        if (activeTooltipEmpId === empId && activeTooltipAnchor === anchorEl && el.classList.contains('visible')) {
-          return;
-        }
-        if (m.isNoTransfer) {
-          el.innerHTML = '<div class="emp-tip-row emp-tip-none">異動なし</div>';
-        } else {
-          var currEra = PAYLOAD.currEraShort || '';
-          var nextEra = PAYLOAD.nextEraShort || '';
-          el.innerHTML =
-            '<div class="emp-tip-row"><span class="emp-tip-era is-curr">' + esc(currEra) + '：</span><span class="emp-tip-text">' + esc(m.currTransfer || m.currLoc || '') + '</span></div>' +
-            '<div class="emp-tip-row"><span class="emp-tip-era is-next">' + esc(nextEra) + '：</span><span class="emp-tip-text">' + esc(m.nextTransfer || m.nextLoc || '') + '</span></div>';
-        }
-        el.classList.add('visible');
-        el.setAttribute('aria-hidden', 'false');
-        activeTooltipEmpId = empId;
-        activeTooltipAnchor = anchorEl;
-        positionEmpTooltip(anchorEl);
+        updateTrackerBar();
       }
 
       function toggleSelectEmp(empId) {
@@ -2435,28 +2339,22 @@ export function buildPlanStandaloneHtml({
 
       function bindEvents() {
         document.addEventListener('mouseover', function(e) {
+          if (Date.now() - lastTouchTs <= 700) return;
           var targetEl = e.target && e.target.closest ? e.target : null;
+          if (targetEl && targetEl.closest('#trackerBar')) return;
           var el = targetEl ? targetEl.closest('[data-emp-id]') : null;
           setHoverEmp(el ? el.getAttribute('data-emp-id') : null);
-
-          var nameEl = targetEl ? targetEl.closest('td[data-emp-name][data-emp-id]') : null;
-          if (nameEl && Date.now() - lastTouchTs > 700) {
-            showEmpTooltip(nameEl.getAttribute('data-emp-id'), nameEl);
-          } else {
-            hideEmpTooltip();
-          }
         });
 
         document.addEventListener('mouseout', function(e) {
           if (!e.relatedTarget) {
             setHoverEmp(null);
-            hideEmpTooltip();
           }
         });
 
         document.addEventListener('touchstart', function() {
           lastTouchTs = Date.now();
-          hideEmpTooltip();
+          setHoverEmp(null);
         }, { passive: true });
 
         document.addEventListener('click', function(e) {
@@ -2474,7 +2372,7 @@ export function buildPlanStandaloneHtml({
 
         document.addEventListener('keydown', function(e) {
           if (e.key === 'Escape') {
-            hideEmpTooltip();
+            setHoverEmp(null);
             if (state.selectedEmpId) toggleSelectEmp(state.selectedEmpId);
           }
         });
@@ -2546,7 +2444,7 @@ export function buildPlanStandaloneHtml({
 
         document.querySelectorAll('[data-view-btn]').forEach(function(btn) {
           btn.addEventListener('click', function() {
-            hideEmpTooltip();
+            setHoverEmp(null);
             state.viewMode = btn.getAttribute('data-view-btn');
             syncControls(PAYLOAD.rows.filter(rowMatchesFilters).length);
             updateStickyOffset();
@@ -2569,19 +2467,12 @@ export function buildPlanStandaloneHtml({
         document.getElementById('jumpNextBtn').addEventListener('click', function() { jumpToEmpSide(true); });
         document.getElementById('trackerCloseBtn').addEventListener('click', function() {
           if (state.selectedEmpId) toggleSelectEmp(state.selectedEmpId);
+          setHoverEmp(null);
         });
 
-        window.addEventListener('scroll', hideEmpTooltip, { passive: true });
-        var pcScrollEl = document.querySelector('.pc-table-scroll');
-        if (pcScrollEl) {
-          pcScrollEl.addEventListener('scroll', hideEmpTooltip, { passive: true });
-        }
-        window.addEventListener('resize', function() {
-          updateStickyOffset();
-          hideEmpTooltip();
-        });
-        window.addEventListener('blur', hideEmpTooltip);
-        window.addEventListener('beforeprint', hideEmpTooltip);
+        window.addEventListener('resize', updateStickyOffset);
+        window.addEventListener('blur', function() { setHoverEmp(null); });
+        window.addEventListener('beforeprint', function() { setHoverEmp(null); });
       }
 
       initStaticUI();
