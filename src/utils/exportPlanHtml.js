@@ -105,11 +105,69 @@ function buildEmployeeMetaMap(employees, departments, targetYear) {
     return { full: `${dName}${detail}`, deptKey: dept.id };
   };
 
+  const formatPopupLine = (emp, isNext) => {
+    const deptId = isNext ? emp.departmentId : emp.currentDeptId;
+    if (!deptId || deptId === 'unassigned') return '未配置';
+    if (deptId === 'retired') return '退職・転出';
+    const dept = deptById.get(deptId);
+    if (!dept) return '未配置';
+
+    const dName = ((isNext && dept.nextName && dept.nextName.trim()) ? dept.nextName : (dept.name || '')).trim();
+    const postId = isNext ? emp.postId : emp.currentPostId;
+    const groupId = isNext ? emp.groupId : emp.currentGroupId;
+    const groupPostId = isNext ? emp.groupPostId : emp.currentGroupPostId;
+
+    let gName = '';
+    let postFallback = '';
+    if (postId) {
+      const p = (dept.posts || []).find(x => x.id === postId);
+      if (p) {
+        postFallback = ((isNext && p.nextName && p.nextName.trim()) ? p.nextName : (p.name || '')).trim();
+      }
+    } else if (groupId) {
+      const g = (dept.groups || []).find(x => x.id === groupId);
+      if (g) {
+        gName = ((isNext && g.nextName && g.nextName.trim()) ? g.nextName : (g.name || '')).trim();
+        if (groupPostId) {
+          const gp = (g.posts || []).find(x => x.id === groupPostId);
+          if (gp) {
+            postFallback = ((isNext && gp.nextName && gp.nextName.trim()) ? gp.nextName : (gp.name || '')).trim();
+          }
+        }
+      }
+    }
+
+    const rawTitle = String((isNext ? emp.nextTitle : emp.currentTitle) || '').trim();
+    const displayTitle = rawTitle || postFallback;
+    const grade = String((isNext ? emp.nextGrade : emp.currentGrade) || '').trim();
+    const shortGrade = getShortGrade(grade);
+    const base = [dName, gName, displayTitle].filter(Boolean).join(' ');
+    return shortGrade ? `${base}（${shortGrade}）` : base;
+  };
+
   const map = {};
   (employees || []).forEach(emp => {
     if (!emp || !emp.id) return;
     const currLoc = formatLoc(emp.currentDeptId, emp.currentPostId, emp.currentGroupId, emp.currentGroupPostId, false);
     const nextLoc = formatLoc(emp.departmentId, emp.postId, emp.groupId, emp.groupPostId, true);
+    const currTransfer = formatPopupLine(emp, false);
+    const nextTransfer = formatPopupLine(emp, true);
+    const isPlacedBoth = Boolean(
+      emp.currentDeptId &&
+      emp.currentDeptId !== 'unassigned' &&
+      emp.currentDeptId !== 'retired' &&
+      emp.departmentId === emp.currentDeptId
+    );
+    const isSameSlot = isPlacedBoth &&
+      (emp.currentPostId || null) === (emp.postId || null) &&
+      (emp.currentGroupId || null) === (emp.groupId || null) &&
+      (emp.currentGroupPostId || null) === (emp.groupPostId || null);
+    const isNoTransfer = Boolean(
+      isSameSlot &&
+      currTransfer === nextTransfer &&
+      String(emp.currentTitle || '').trim() === String(emp.nextTitle || '').trim() &&
+      String(emp.currentGrade || '').trim() === String(emp.nextGrade || '').trim()
+    );
     const isNextRetired = emp.departmentId === 'retired';
     const promoted = !isNextRetired && isPromotedGrade(emp.currentGrade, emp.nextGrade);
     const promoColor = promoted ? getPromotedBgColorCode(emp.nextGrade) : '';
@@ -121,6 +179,9 @@ function buildEmployeeMetaMap(employees, departments, targetYear) {
       currAge: currAge !== '' ? `${currAge}歳` : '',
       currLoc: currLoc.full,
       nextLoc: nextLoc.full,
+      currTransfer,
+      nextTransfer,
+      isNoTransfer,
       currDeptKey: currLoc.deptKey,
       nextDeptKey: nextLoc.deptKey,
       isPromoted: promoted,
@@ -153,6 +214,7 @@ export function buildPlanStandaloneHtml({
   const cleanBaseName = String(fileName || '人事異動案').replace(/\.html$/i, '');
   const currEraFull = getEraFormattedYear(targetYear - 1);
   const nextEraFull = getEraFormattedYear(targetYear);
+  const currEraShort = getEraSuffix(targetYear - 1) || String(targetYear - 1);
   const nextEraShort = getEraSuffix(targetYear) || `R${targetYear - 2018}`;
 
   const notesByTarget = new Map();
@@ -416,6 +478,7 @@ export function buildPlanStandaloneHtml({
     targetYear,
     currEraFull,
     nextEraFull,
+    currEraShort,
     nextEraShort,
     printDate,
     initialFilterLevel: Number(filterLevel) || 0,
@@ -1378,6 +1441,66 @@ export function buildPlanStandaloneHtml({
       animation: flashRow 1.2s ease-out;
     }
 
+    /* ===== Hover Transfer Popup ===== */
+    .emp-tooltip {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 80;
+      pointer-events: none;
+      max-width: min(480px, calc(100vw - 16px));
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.32);
+      font-size: 12px;
+      line-height: 1.5;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+    }
+
+    .emp-tooltip.visible {
+      display: block;
+    }
+
+    .emp-tip-row {
+      display: flex;
+      align-items: baseline;
+    }
+
+    .emp-tip-row + .emp-tip-row {
+      margin-top: 2px;
+    }
+
+    .emp-tip-era {
+      flex: 0 0 auto;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .emp-tip-era.is-curr {
+      color: #fde68a;
+    }
+
+    .emp-tip-era.is-next {
+      color: #7dd3fc;
+    }
+
+    .emp-tip-text {
+      font-weight: 600;
+      white-space: normal;
+      word-break: break-word;
+    }
+
+    .emp-tip-none {
+      font-weight: 700;
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
     /* ===== Responsive View Mode Switching ===== */
     body[data-view="auto"] .pc-table-wrap { display: block; }
     body[data-view="auto"] .mobile-table-wrap { display: none; }
@@ -1436,6 +1559,7 @@ export function buildPlanStandaloneHtml({
       .filter-status,
       .mobile-table-wrap,
       .tracker-bar,
+      .emp-tooltip,
       .print-hide {
         display: none !important;
       }
@@ -1673,6 +1797,9 @@ export function buildPlanStandaloneHtml({
         <button type="button" class="tracker-close" id="trackerCloseBtn" title="解除">✕</button>
       </div>
     </div>
+
+    <!-- Employee Transfer Hover Popup -->
+    <div class="emp-tooltip print-hide" id="empTooltip" role="tooltip" aria-hidden="true"></div>
   </div>
 
   <script id="plan-payload" type="application/json">${safeJsonForHtmlScript(payload)}</script>
@@ -1915,7 +2042,9 @@ export function buildPlanStandaloneHtml({
           var c = r.curr;
           var n = r.next;
           var cAttr = c && c.id ? ' data-emp-id="' + esc(c.id) + '"' : '';
-          var nAttr = n && n.id ? ' data-emp-id="' + esc(n.id) + '"' : '';
+          var nAttr = !r.isAbolished && n && n.id ? ' data-emp-id="' + esc(n.id) + '"' : '';
+          var cNameAttr = c && c.id && c.name ? ' data-emp-name="1"' : '';
+          var nNameAttr = !r.isAbolished && n && n.id && n.name ? ' data-emp-name="1"' : '';
           var cSel = (c && state.selectedEmpId && c.id === state.selectedEmpId) ? ' emp-selected' : '';
           var nSel = (n && state.selectedEmpId && n.id === state.selectedEmpId) ? ' emp-selected' : '';
 
@@ -1943,12 +2072,12 @@ export function buildPlanStandaloneHtml({
               '<td class="c-wish wish-col" title="' + esc(r.desired) + '">' + wishDisp + '</td>' +
               '<td class="c-wish wish-col" title="' + esc(r.special) + '">' + specDisp + '</td>' +
               '<td class="c-center' + cTransferCls + cSel + '"' + cAttr + ' title="' + esc(c ? c.title : '') + '">' + esc(c ? c.title : '') + '</td>' +
-              '<td class="c-name' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + '>' + esc(c ? c.name : '') + '</td>' +
+              '<td class="c-name' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + cNameAttr + '>' + esc(c ? c.name : '') + '</td>' +
               '<td class="c-grade' + cTransferCls + cSel + '"' + cAttr + ' title="' + esc(c ? c.grade : '') + '">' + esc(c ? c.shortGrade : '') + '</td>' +
               '<td class="c-years' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.years : '') + '</td>' +
               '<td class="c-age b-right-med' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.age : '') + '</td>' +
               '<td class="c-center' + nSel + '"' + nAttr + nPromoStyle + ' title="' + esc(nextTitleVal) + '">' + esc(nextTitleVal) + '</td>' +
-              '<td class="c-name' + nTempCls + abolishedCls + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
+              '<td class="c-name' + nTempCls + abolishedCls + nSel + '"' + nAttr + nNameAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
               '<td class="c-grade' + nSel + '"' + nAttr + nPromoStyle + ' title="' + esc(n ? n.grade : '') + '">' + esc(nextGradeVal) + '</td>' +
               '<td class="c-years' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextYearsVal) + '</td>' +
               '<td class="c-age' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextAgeVal) + '</td>' +
@@ -2002,7 +2131,9 @@ export function buildPlanStandaloneHtml({
           var c = r.curr;
           var n = r.next;
           var cAttr = c && c.id ? ' data-emp-id="' + esc(c.id) + '"' : '';
-          var nAttr = n && n.id ? ' data-emp-id="' + esc(n.id) + '"' : '';
+          var nAttr = !r.isAbolished && n && n.id ? ' data-emp-id="' + esc(n.id) + '"' : '';
+          var cNameAttr = c && c.id && c.name ? ' data-emp-name="1"' : '';
+          var nNameAttr = !r.isAbolished && n && n.id && n.name ? ' data-emp-name="1"' : '';
           var cSel = (c && state.selectedEmpId && c.id === state.selectedEmpId) ? ' emp-selected' : '';
           var nSel = (n && state.selectedEmpId && n.id === state.selectedEmpId) ? ' emp-selected' : '';
 
@@ -2023,12 +2154,12 @@ export function buildPlanStandaloneHtml({
           html.push(
             '<tr' + trCls + '>' +
               '<td class="m-title-cell' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.title : '') + '</td>' +
-              '<td class="m-name-cell' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + '>' + esc(c ? c.name : '') + '</td>' +
+              '<td class="m-name-cell' + cTransferCls + cNameTempCls + cSel + '"' + cAttr + cNameAttr + '>' + esc(c ? c.name : '') + '</td>' +
               '<td class="m-grade-cell' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.shortGrade : '') + '</td>' +
               '<td class="m-years-cell' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.years : '') + '</td>' +
               '<td class="m-age-cell mid-div' + cTransferCls + cSel + '"' + cAttr + '>' + esc(c ? c.age : '') + '</td>' +
               '<td class="m-title-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextTitleVal) + '</td>' +
-              '<td class="m-name-cell' + nTempCls + abolishedCls + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
+              '<td class="m-name-cell' + nTempCls + abolishedCls + nSel + '"' + nAttr + nNameAttr + nPromoStyle + '>' + esc(nextNameVal) + '</td>' +
               '<td class="m-grade-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextGradeVal) + '</td>' +
               '<td class="m-years-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextYearsVal) + '</td>' +
               '<td class="m-age-cell' + nSel + '"' + nAttr + nPromoStyle + '>' + esc(nextAgeVal) + '</td>' +
@@ -2154,6 +2285,7 @@ export function buildPlanStandaloneHtml({
       }
 
       function renderAll() {
+        hideEmpTooltip();
         var visibleRows = PAYLOAD.rows.filter(rowMatchesFilters);
         renderPcTable(visibleRows);
         renderMobileTable(visibleRows);
@@ -2200,6 +2332,95 @@ export function buildPlanStandaloneHtml({
         });
       }
 
+      var empTooltipEl = null;
+      var activeTooltipEmpId = null;
+      var activeTooltipAnchor = null;
+      var lastTouchTs = 0;
+
+      function getEmpTooltipEl() {
+        if (!empTooltipEl) empTooltipEl = document.getElementById('empTooltip');
+        return empTooltipEl;
+      }
+
+      function hideEmpTooltip() {
+        var el = getEmpTooltipEl();
+        activeTooltipEmpId = null;
+        activeTooltipAnchor = null;
+        if (el) {
+          el.classList.remove('visible');
+          el.setAttribute('aria-hidden', 'true');
+        }
+      }
+
+      function positionEmpTooltip(anchorEl) {
+        var el = getEmpTooltipEl();
+        if (!el || !anchorEl) return;
+        el.style.left = '0px';
+        el.style.top = '0px';
+
+        var rect = anchorEl.getBoundingClientRect();
+        var vw = window.innerWidth || document.documentElement.clientWidth;
+        var vh = window.innerHeight || document.documentElement.clientHeight;
+        var tipW = el.offsetWidth;
+        var tipH = el.offsetHeight;
+        var pad = 8;
+
+        var topBar = document.getElementById('topBar');
+        var safeTop = topBar ? Math.max(0, topBar.getBoundingClientRect().bottom) : 0;
+        var theadEl = document.getElementById(isMobileTableVisible() ? 'mobThead' : 'pcThead');
+        if (theadEl) {
+          var theadPos = window.getComputedStyle(theadEl).position;
+          if (theadPos === 'sticky' || theadPos === 'fixed') {
+            safeTop = Math.max(safeTop, Math.max(0, theadEl.getBoundingClientRect().bottom));
+          }
+        }
+        safeTop += 4;
+
+        var left = rect.left + (rect.width - tipW) / 2;
+        if (left + tipW > vw - pad) left = vw - tipW - pad;
+        if (left < pad) left = pad;
+
+        var top = rect.top - tipH - 8;
+        if (top < safeTop) {
+          top = rect.bottom + 8;
+          if (top + tipH > vh - pad) {
+            top = Math.max(pad, Math.min(rect.top - tipH - 8, vh - tipH - pad));
+          }
+        }
+        if (top + tipH > vh - pad) top = Math.max(pad, vh - tipH - pad);
+        if (top < pad) top = pad;
+
+        el.style.left = Math.round(left) + 'px';
+        el.style.top = Math.round(top) + 'px';
+      }
+
+      function showEmpTooltip(empId, anchorEl) {
+        var el = getEmpTooltipEl();
+        if (!el) return;
+        var m = empId ? PAYLOAD.empMeta[empId] : null;
+        if (!m) {
+          hideEmpTooltip();
+          return;
+        }
+        if (activeTooltipEmpId === empId && activeTooltipAnchor === anchorEl && el.classList.contains('visible')) {
+          return;
+        }
+        if (m.isNoTransfer) {
+          el.innerHTML = '<div class="emp-tip-row emp-tip-none">異動なし</div>';
+        } else {
+          var currEra = PAYLOAD.currEraShort || '';
+          var nextEra = PAYLOAD.nextEraShort || '';
+          el.innerHTML =
+            '<div class="emp-tip-row"><span class="emp-tip-era is-curr">' + esc(currEra) + '：</span><span class="emp-tip-text">' + esc(m.currTransfer || m.currLoc || '') + '</span></div>' +
+            '<div class="emp-tip-row"><span class="emp-tip-era is-next">' + esc(nextEra) + '：</span><span class="emp-tip-text">' + esc(m.nextTransfer || m.nextLoc || '') + '</span></div>';
+        }
+        el.classList.add('visible');
+        el.setAttribute('aria-hidden', 'false');
+        activeTooltipEmpId = empId;
+        activeTooltipAnchor = anchorEl;
+        positionEmpTooltip(anchorEl);
+      }
+
       function toggleSelectEmp(empId) {
         if (!empId) return;
         state.selectedEmpId = (state.selectedEmpId === empId) ? null : empId;
@@ -2214,9 +2435,29 @@ export function buildPlanStandaloneHtml({
 
       function bindEvents() {
         document.addEventListener('mouseover', function(e) {
-          var el = e.target.closest('[data-emp-id]');
+          var targetEl = e.target && e.target.closest ? e.target : null;
+          var el = targetEl ? targetEl.closest('[data-emp-id]') : null;
           setHoverEmp(el ? el.getAttribute('data-emp-id') : null);
+
+          var nameEl = targetEl ? targetEl.closest('td[data-emp-name][data-emp-id]') : null;
+          if (nameEl && Date.now() - lastTouchTs > 700) {
+            showEmpTooltip(nameEl.getAttribute('data-emp-id'), nameEl);
+          } else {
+            hideEmpTooltip();
+          }
         });
+
+        document.addEventListener('mouseout', function(e) {
+          if (!e.relatedTarget) {
+            setHoverEmp(null);
+            hideEmpTooltip();
+          }
+        });
+
+        document.addEventListener('touchstart', function() {
+          lastTouchTs = Date.now();
+          hideEmpTooltip();
+        }, { passive: true });
 
         document.addEventListener('click', function(e) {
           var gradeBtn = e.target.closest('.grade-pill');
@@ -2232,7 +2473,10 @@ export function buildPlanStandaloneHtml({
         });
 
         document.addEventListener('keydown', function(e) {
-          if (e.key === 'Escape' && state.selectedEmpId) toggleSelectEmp(state.selectedEmpId);
+          if (e.key === 'Escape') {
+            hideEmpTooltip();
+            if (state.selectedEmpId) toggleSelectEmp(state.selectedEmpId);
+          }
         });
 
         document.getElementById('summaryToggle').addEventListener('click', function() {
@@ -2302,6 +2546,7 @@ export function buildPlanStandaloneHtml({
 
         document.querySelectorAll('[data-view-btn]').forEach(function(btn) {
           btn.addEventListener('click', function() {
+            hideEmpTooltip();
             state.viewMode = btn.getAttribute('data-view-btn');
             syncControls(PAYLOAD.rows.filter(rowMatchesFilters).length);
             updateStickyOffset();
@@ -2326,7 +2571,17 @@ export function buildPlanStandaloneHtml({
           if (state.selectedEmpId) toggleSelectEmp(state.selectedEmpId);
         });
 
-        window.addEventListener('resize', updateStickyOffset);
+        window.addEventListener('scroll', hideEmpTooltip, { passive: true });
+        var pcScrollEl = document.querySelector('.pc-table-scroll');
+        if (pcScrollEl) {
+          pcScrollEl.addEventListener('scroll', hideEmpTooltip, { passive: true });
+        }
+        window.addEventListener('resize', function() {
+          updateStickyOffset();
+          hideEmpTooltip();
+        });
+        window.addEventListener('blur', hideEmpTooltip);
+        window.addEventListener('beforeprint', hideEmpTooltip);
       }
 
       initStaticUI();
