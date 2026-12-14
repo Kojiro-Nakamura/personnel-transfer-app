@@ -48,6 +48,20 @@ function getShortGrade(grade) {
   return '';
 }
 
+function getGradeMeta(grade) {
+  const g = String(grade || '').trim();
+  if (!g || g === '一般') return { short: '', label: '一般', color: '' };
+  if (g.includes('部長級')) return { short: '部', label: '部長級', color: getPromotedBgColorCode('部長級') };
+  if (g.includes('次長級')) return { short: '次', label: '次長級', color: getPromotedBgColorCode('次長級') };
+  if (g.includes('所属長級')) return { short: '所', label: '所属長級', color: getPromotedBgColorCode('所属長級') };
+  if (g.includes('課長級')) return { short: '課', label: '課長級', color: getPromotedBgColorCode('課長級') };
+  if (g.includes('補佐級III') || g.includes('補佐級Ⅲ')) return { short: 'Ⅲ', label: '補佐級Ⅲ', color: getPromotedBgColorCode('補佐級III(補佐兼班長)') };
+  if (g.includes('補佐級II') || g.includes('補佐級Ⅱ')) return { short: 'Ⅱ', label: '補佐級Ⅱ', color: getPromotedBgColorCode('補佐級II(班長)') };
+  if (g.includes('補佐級I') || g.includes('補佐級Ⅰ')) return { short: 'Ⅰ', label: '補佐級Ⅰ', color: getPromotedBgColorCode('補佐級I(主任)') };
+  if (g.includes('係長級')) return { short: '係', label: '係長級', color: getPromotedBgColorCode('係長級(主査)') };
+  return { short: '', label: g, color: '' };
+}
+
 function getShortGradeFilterLabel(grade) {
   if (grade.includes('部長級')) return '部長級+';
   if (grade.includes('次長級')) return '次長級+';
@@ -105,12 +119,18 @@ function buildEmployeeMetaMap(employees, departments, targetYear) {
     return { full: `${dName}${detail}`, deptKey: dept.id };
   };
 
-  const formatPopupLine = (emp, isNext) => {
+  const buildTransferSide = (emp, isNext) => {
     const deptId = isNext ? emp.departmentId : emp.currentDeptId;
-    if (!deptId || deptId === 'unassigned') return '未配置';
-    if (deptId === 'retired') return '退職・転出';
+    if (!deptId || deptId === 'unassigned') {
+      return { text: '未配置', gradeLabel: '', gradeColor: '', full: '未配置' };
+    }
+    if (deptId === 'retired') {
+      return { text: '退職・転出', gradeLabel: '', gradeColor: '', full: '退職・転出' };
+    }
     const dept = deptById.get(deptId);
-    if (!dept) return '未配置';
+    if (!dept) {
+      return { text: '未配置', gradeLabel: '', gradeColor: '', full: '未配置' };
+    }
 
     const dName = ((isNext && dept.nextName && dept.nextName.trim()) ? dept.nextName : (dept.name || '')).trim();
     const postId = isNext ? emp.postId : emp.currentPostId;
@@ -140,9 +160,14 @@ function buildEmployeeMetaMap(employees, departments, targetYear) {
     const rawTitle = String((isNext ? emp.nextTitle : emp.currentTitle) || '').trim();
     const displayTitle = rawTitle || postFallback;
     const grade = String((isNext ? emp.nextGrade : emp.currentGrade) || '').trim();
-    const shortGrade = getShortGrade(grade);
-    const base = [dName, gName, displayTitle].filter(Boolean).join(' ');
-    return shortGrade ? `${base}（${shortGrade}）` : base;
+    const gm = getGradeMeta(grade);
+    const text = [dName, gName, displayTitle].filter(Boolean).join(' ');
+    return {
+      text,
+      gradeLabel: gm.label,
+      gradeColor: gm.color,
+      full: gm.short ? `${text}（${gm.short}）` : text
+    };
   };
 
   const map = {};
@@ -150,8 +175,8 @@ function buildEmployeeMetaMap(employees, departments, targetYear) {
     if (!emp || !emp.id) return;
     const currLoc = formatLoc(emp.currentDeptId, emp.currentPostId, emp.currentGroupId, emp.currentGroupPostId, false);
     const nextLoc = formatLoc(emp.departmentId, emp.postId, emp.groupId, emp.groupPostId, true);
-    const currTransfer = formatPopupLine(emp, false);
-    const nextTransfer = formatPopupLine(emp, true);
+    const currSide = buildTransferSide(emp, false);
+    const nextSide = buildTransferSide(emp, true);
     const isPlacedBoth = Boolean(
       emp.currentDeptId &&
       emp.currentDeptId !== 'unassigned' &&
@@ -164,9 +189,9 @@ function buildEmployeeMetaMap(employees, departments, targetYear) {
       (emp.currentGroupPostId || null) === (emp.groupPostId || null);
     const isNoTransfer = Boolean(
       isSameSlot &&
-      currTransfer === nextTransfer &&
-      String(emp.currentTitle || '').trim() === String(emp.nextTitle || '').trim() &&
-      String(emp.currentGrade || '').trim() === String(emp.nextGrade || '').trim()
+      currSide.text === nextSide.text &&
+      currSide.gradeLabel === nextSide.gradeLabel &&
+      String(emp.currentTitle || '').trim() === String(emp.nextTitle || '').trim()
     );
     const isNextRetired = emp.departmentId === 'retired';
     const promoted = !isNextRetired && isPromotedGrade(emp.currentGrade, emp.nextGrade);
@@ -179,8 +204,14 @@ function buildEmployeeMetaMap(employees, departments, targetYear) {
       currAge: currAge !== '' ? `${currAge}歳` : '',
       currLoc: currLoc.full,
       nextLoc: nextLoc.full,
-      currTransfer,
-      nextTransfer,
+      currPlace: currSide.text,
+      nextPlace: nextSide.text,
+      currGradeLabel: currSide.gradeLabel,
+      nextGradeLabel: nextSide.gradeLabel,
+      currGradeColor: currSide.gradeColor,
+      nextGradeColor: nextSide.gradeColor,
+      currTransfer: currSide.full,
+      nextTransfer: nextSide.full,
       isNoTransfer,
       currDeptKey: currLoc.deptKey,
       nextDeptKey: nextLoc.deptKey,
@@ -1359,7 +1390,7 @@ export function buildPlanStandaloneHtml({
       bottom: 10px;
       transform: translateX(-50%);
       z-index: 60;
-      width: min(95vw, 800px);
+      width: min(95vw, 840px);
       background: rgba(15, 23, 42, 0.95);
       color: #f8fafc;
       border: 1px solid rgba(148, 163, 184, 0.35);
@@ -1404,7 +1435,8 @@ export function buildPlanStandaloneHtml({
 
     .tracker-line {
       display: flex;
-      align-items: baseline;
+      align-items: center;
+      flex-wrap: wrap;
       line-height: 1.4;
     }
 
@@ -1435,6 +1467,38 @@ export function buildPlanStandaloneHtml({
       border-radius: 4px;
       font-weight: 700;
       white-space: nowrap;
+    }
+
+    .tracker-grade {
+      display: inline-flex;
+      align-items: center;
+      margin-left: 6px;
+      padding: 0 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: #0f172a;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .tracker-grade.is-general {
+      background: rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+
+    .tracker-stay {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .tracker-stay .tracker-grade {
+      margin-left: 0;
     }
 
     .tracker-extra {
@@ -2236,6 +2300,14 @@ export function buildPlanStandaloneHtml({
         return state.hoveredEmpId || state.selectedEmpId || null;
       }
 
+      function renderGradeBadge(label, color) {
+        if (!label) return '';
+        if (color) {
+          return '<span class="tracker-grade" style="background:' + esc(color) + ';">' + esc(label) + '</span>';
+        }
+        return '<span class="tracker-grade is-general">' + esc(label) + '</span>';
+      }
+
       function updateTrackerBar() {
         var bar = document.getElementById('trackerBar');
         var empId = getActiveTrackerEmpId();
@@ -2246,14 +2318,19 @@ export function buildPlanStandaloneHtml({
         var m = PAYLOAD.empMeta[empId];
         var transferHtml = '';
         if (m.isNoTransfer) {
-          transferHtml = '<span class="tracker-none">異動なし</span>';
+          transferHtml =
+            '<div class="tracker-stay">' +
+              '<span class="tracker-none">異動なし</span>' +
+              '<span class="tracker-text">' + esc(m.currPlace || m.currLoc || '') + '</span>' +
+              renderGradeBadge(m.currGradeLabel, m.currGradeColor) +
+            '</div>';
         } else {
           var currEra = PAYLOAD.currEraShort || '';
           var nextEra = PAYLOAD.nextEraShort || '';
           transferHtml =
             '<div class="tracker-transfer">' +
-              '<div class="tracker-line"><span class="tracker-era is-curr">' + esc(currEra) + '：</span><span class="tracker-text">' + esc(m.currTransfer || m.currLoc || '') + '</span></div>' +
-              '<div class="tracker-line"><span class="tracker-era is-next">' + esc(nextEra) + '：</span><span class="tracker-text">' + esc(m.nextTransfer || m.nextLoc || '') + '</span></div>' +
+              '<div class="tracker-line"><span class="tracker-era is-curr">' + esc(currEra) + '：</span><span class="tracker-text">' + esc(m.currPlace || m.currLoc || '') + '</span>' + renderGradeBadge(m.currGradeLabel, m.currGradeColor) + '</div>' +
+              '<div class="tracker-line"><span class="tracker-era is-next">' + esc(nextEra) + '：</span><span class="tracker-text">' + esc(m.nextPlace || m.nextLoc || '') + '</span>' + renderGradeBadge(m.nextGradeLabel, m.nextGradeColor) + '</div>' +
             '</div>';
         }
         var extraParts = [];
