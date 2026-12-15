@@ -553,7 +553,8 @@ export function buildPlanStandaloneHtml({
       --fill-temp: #cbd5e1;
       --fill-retired: #d9d9d9;
       --hover-emp: #a7f3d0;
-      --selected-emp: #fef08a;
+      --selected-emp: #ffea00;
+      --selected-emp-border: #ea580c;
       --text-main: #0f172a;
       --text-sub: #334155;
       --text-muted: #64748b;
@@ -1188,11 +1189,32 @@ export function buildPlanStandaloneHtml({
     [data-emp-id] {
       cursor: pointer;
     }
+    td.emp-hover,
     .emp-hover {
       background-color: var(--hover-emp) !important;
     }
+    td.emp-selected,
     .emp-selected {
       background-color: var(--selected-emp) !important;
+      color: #000000 !important;
+      font-weight: 700;
+      box-shadow:
+        inset 0 2.5px 0 var(--selected-emp-border),
+        inset 0 -2.5px 0 var(--selected-emp-border);
+    }
+    td.c-center.emp-selected,
+    td.m-title-cell.emp-selected {
+      box-shadow:
+        inset 3px 0 0 var(--selected-emp-border),
+        inset 0 2.5px 0 var(--selected-emp-border),
+        inset 0 -2.5px 0 var(--selected-emp-border);
+    }
+    td.c-age.emp-selected,
+    td.m-age-cell.emp-selected {
+      box-shadow:
+        inset -3px 0 0 var(--selected-emp-border),
+        inset 0 2.5px 0 var(--selected-emp-border),
+        inset 0 -2.5px 0 var(--selected-emp-border);
     }
 
     .dept-cnt {
@@ -1523,7 +1545,7 @@ export function buildPlanStandaloneHtml({
     }
 
     @keyframes flashRow {
-      0% { box-shadow: inset 0 0 0 3px #f59e0b; }
+      0% { box-shadow: inset 0 0 0 3px #ea580c; }
       100% { box-shadow: inset 0 0 0 0 transparent; }
     }
     .flash-target {
@@ -1531,7 +1553,7 @@ export function buildPlanStandaloneHtml({
     }
 
     @keyframes flashCell {
-      0%, 30% { background-color: #fef08a; }
+      0%, 30% { background-color: #ffea00; }
       100% { background-color: inherit; }
     }
     .flash-cell {
@@ -2553,9 +2575,8 @@ export function buildPlanStandaloneHtml({
         updateTrackerBar();
       }
 
-      function toggleSelectEmp(empId) {
-        if (!empId) return;
-        state.selectedEmpId = (state.selectedEmpId === empId) ? null : empId;
+      function selectEmp(empId) {
+        state.selectedEmpId = empId || null;
         document.querySelectorAll('.emp-selected').forEach(function(el) { el.classList.remove('emp-selected'); });
         if (state.selectedEmpId) {
           document.querySelectorAll('[data-emp-id="' + cssEsc(state.selectedEmpId) + '"]').forEach(function(el) {
@@ -2563,6 +2584,11 @@ export function buildPlanStandaloneHtml({
           });
         }
         updateTrackerBar();
+      }
+
+      function toggleSelectEmp(empId) {
+        if (!empId) return;
+        selectEmp(state.selectedEmpId === empId ? null : empId);
       }
 
       function bindEvents() {
@@ -2716,7 +2742,11 @@ export function buildPlanStandaloneHtml({
           var empId = jumpPopupState.empId;
           var toNext = jumpPopupState.toNext;
           hideJumpPopup();
-          if (empId) jumpToEmpSide(empId, toNext);
+          if (empId) {
+            setHoverEmp(null);
+            selectEmp(empId);
+            jumpToEmpSide(empId, toNext);
+          }
         });
         document.getElementById('trackerCloseBtn').addEventListener('click', function() {
           if (state.selectedEmpId) toggleSelectEmp(state.selectedEmpId);
