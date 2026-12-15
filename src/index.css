@@ -159,11 +159,11 @@
 }
 
 .floating-bar-preview {
-  bottom: 40px;
-  padding: 2px;
-  border-radius: 6px;
+  bottom: 32px;
+  padding: 10px;
+  border-radius: 10px;
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 0 0 2px rgba(255, 255, 255, 0.95),
     0 8px 20px -4px rgba(15, 23, 42, 0.24),
     0 2px 6px -1px rgba(15, 23, 42, 0.12);
   pointer-events: none;
