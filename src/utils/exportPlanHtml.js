@@ -552,7 +552,8 @@ export function buildPlanStandaloneHtml({
       --fill-transfer: #e2efda;
       --fill-temp: #cbd5e1;
       --fill-retired: #d9d9d9;
-      --hover-emp: #a7f3d0;
+      --hover-emp: #ffea00;
+      --hover-emp-border: #f97316;
       --selected-emp: #ffea00;
       --selected-emp-border: #ea580c;
       --text-main: #0f172a;
@@ -1192,6 +1193,24 @@ export function buildPlanStandaloneHtml({
     td.emp-hover,
     .emp-hover {
       background-color: var(--hover-emp) !important;
+      color: #000000 !important;
+      box-shadow:
+        inset 0 2px 0 var(--hover-emp-border),
+        inset 0 -2px 0 var(--hover-emp-border);
+    }
+    td.c-center.emp-hover,
+    td.m-title-cell.emp-hover {
+      box-shadow:
+        inset 2.5px 0 0 var(--hover-emp-border),
+        inset 0 2px 0 var(--hover-emp-border),
+        inset 0 -2px 0 var(--hover-emp-border);
+    }
+    td.c-age.emp-hover,
+    td.m-age-cell.emp-hover {
+      box-shadow:
+        inset -2.5px 0 0 var(--hover-emp-border),
+        inset 0 2px 0 var(--hover-emp-border),
+        inset 0 -2px 0 var(--hover-emp-border);
     }
     td.emp-selected,
     .emp-selected {
@@ -1585,30 +1604,35 @@ export function buildPlanStandaloneHtml({
       font-weight: 700;
       line-height: 1.25;
       color: #ffffff;
-      background: rgba(15, 23, 42, 0.94);
-      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.28);
+      text-shadow: 0 1px 2px rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.52);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16);
       cursor: pointer;
       white-space: nowrap;
-      transition: transform 0.1s ease, background-color 0.12s ease;
+      transition: transform 0.1s ease, background-color 0.12s ease, border-color 0.12s ease;
     }
 
     .emp-jump-btn.to-next {
-      background: #0284c7;
-      border-color: #7dd3fc;
+      background: rgba(2, 132, 199, 0.48);
+      border-color: rgba(2, 132, 199, 0.78);
+      text-shadow: 0 0 3px rgba(3, 105, 161, 0.9), 0 1px 2px rgba(15, 23, 42, 0.7);
     }
 
     .emp-jump-btn.to-next:hover {
-      background: #0369a1;
+      background: rgba(3, 105, 161, 0.82);
+      border-color: rgba(125, 211, 252, 0.95);
       transform: translateY(-1px);
     }
 
     .emp-jump-btn.to-curr {
-      background: #d97706;
-      border-color: #fde68a;
+      background: rgba(217, 119, 6, 0.48);
+      border-color: rgba(217, 119, 6, 0.78);
+      text-shadow: 0 0 3px rgba(146, 64, 14, 0.9), 0 1px 2px rgba(15, 23, 42, 0.7);
     }
 
     .emp-jump-btn.to-curr:hover {
-      background: #b45309;
+      background: rgba(180, 83, 9, 0.82);
+      border-color: rgba(253, 230, 138, 0.95);
       transform: translateY(-1px);
     }
 
