@@ -1,4 +1,4 @@
-import { getEraFormattedYear, calculateAge, getPromotedBgColorCode, generateGradeSummary, calculateServiceYears, getEmpCurrentYears, formatServiceYearsText, formatDateForDisplay, sortEmployeeList } from './helpers.js';
+import { getEraFormattedYear, calculateAge, getPromotedBgColorCode, generateGradeSummary, computePlanSummaryStats, calculateServiceYears, getEmpCurrentYears, formatServiceYearsText, formatDateForDisplay, sortEmployeeList } from './helpers.js';
 
 export const generateAndDownloadHTML = (employees, departments, targetYear, fileName) => {
   const currentEraShort = getEraFormattedYear(targetYear - 1).split('(')[1].replace(')', '');
@@ -35,6 +35,16 @@ export const generateAndDownloadHTML = (employees, departments, targetYear, file
 
   const currSummaryStr = generateGradeSummary(employees, false);
   const nextSummaryStr = generateGradeSummary(employees, true);
+  const planStats = computePlanSummaryStats(employees);
+  const kpiHeaderHtml = `
+    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:11.5px; font-weight:700;">
+      <span style="padding:1px 7px; border-radius:4px; background:#fef3c7; border:1px solid #fcd34d; color:#78350f;">今年度 ${planStats.curr.total}名${planStats.curr.excludeCount ? `(他${planStats.curr.excludeCount})` : ''}</span>
+      <span style="color:#64748b;">→</span>
+      <span style="padding:1px 7px; border-radius:4px; background:#dbeafe; border:1px solid #93c5fd; color:#1e3a8a;">来年度 ${planStats.next.total}名${planStats.next.excludeCount ? `(他${planStats.next.excludeCount})` : ''} (${planStats.diffText})</span>
+      <span style="padding:1px 7px; border-radius:4px; background:#fae8ff; border:1px solid #f0abfc; color:#86198f;">昇任 ${planStats.promotionCount}名</span>
+      <span style="padding:1px 7px; border-radius:4px; background:#d1fae5; border:1px solid #6ee7b7; color:#065f46;">昇格 ${planStats.advancementCount}名</span>
+    </div>
+  `;
 
   const summaryHtml = `
     <div style="font-weight:bold; margin-bottom: 2px; font-size:12px; color:#0369A1;">【${targetYear - 1}(R${targetYear - 2019})】 ${currSummaryStr}</div>
@@ -304,7 +314,10 @@ ${scriptStr}
 </script>
 </head>
 <body>
-<h2 style="margin-top: 0; margin-bottom: 2px;">${targetYear}年度(R${targetYear - 2018})人事異動案 【${escapeHtml(fileName.replace(/\.html$/, ''))}】</h2>
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:3px;">
+  <h2 style="margin:0;">${targetYear}年度(R${targetYear - 2018})人事異動案 【${escapeHtml(fileName.replace(/\.html$/, ''))}】</h2>
+  ${kpiHeaderHtml}
+</div>
 ${summaryHtml}
 <table id="empTable">
   <thead>

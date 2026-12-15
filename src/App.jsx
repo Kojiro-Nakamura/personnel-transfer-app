@@ -6,7 +6,7 @@ import {
   ChevronsUp, ChevronsDown, Filter, Table, FileText, DownloadCloud, GitMerge, Maximize, TrendingUp
 } from 'lucide-react';
 import { useApp, AppProvider } from './contexts/AppContext.jsx';
-import { cx, getPromotedBgColorCode, generateGradeSummary, getEraFormattedYear } from './utils/helpers.js';
+import { cx, getPromotedBgColorCode, generateGradeSummary, computePlanSummaryStats, getEraFormattedYear } from './utils/helpers.js';
 import { GRADE_OPTIONS, GRADE_LEVELS } from './constants/config.js';
 import { APP_VERSION } from './constants/version.js';
 import { validateEmployees, autoFixEmployees } from './utils/validation.js';
@@ -194,6 +194,7 @@ export const AppContent = () => {
   
   const currentSummary = useMemo(() => generateGradeSummary(employees, false), [employees]);
   const nextSummary = useMemo(() => generateGradeSummary(employees, true), [employees]);
+  const planStats = useMemo(() => computePlanSummaryStats(employees), [employees]);
 
   useEffect(() => { 
     document.title = `人事異動案作成アプリ ${APP_VERSION}`; 
@@ -437,14 +438,29 @@ export const AppContent = () => {
         <main className="absolute top-0 left-0 p-2 flex" style={{ transform: actZoom !== 1 ? `scale(${actZoom})` : 'none', transformOrigin: 'top left', width: `${100/actZoom}%`, height: `${100/actZoom}%` }}>
           <div className="flex flex-col md:flex-row gap-2 w-full h-full">
             <div ref={tableContainerRef} className={cx("flex-1 w-full bg-white rounded shadow-sm border border-slate-400 flex flex-col h-full overflow-hidden", tableWidthClasses)}>
+            <div id="app-plan-summary-bar" className="flex items-center gap-1.5 flex-wrap px-2.5 py-1 bg-slate-50 border-b border-slate-300 text-[11.5px] font-bold shrink-0">
+              <span className="px-2 py-0.5 rounded border bg-[#fef3c7] border-[#fcd34d] text-[#78350f] tabular-nums">
+                今年度 {planStats.curr.total}名{planStats.curr.excludeCount > 0 ? `(他${planStats.curr.excludeCount})` : ''}
+              </span>
+              <span className="text-slate-500">→</span>
+              <span className="px-2 py-0.5 rounded border bg-[#dbeafe] border-[#93c5fd] text-[#1e3a8a] tabular-nums">
+                来年度 {planStats.next.total}名{planStats.next.excludeCount > 0 ? `(他${planStats.next.excludeCount})` : ''} ({planStats.diffText})
+              </span>
+              <span className="px-2 py-0.5 rounded border bg-[#fae8ff] border-[#f0abfc] text-[#86198f] tabular-nums">
+                昇任 {planStats.promotionCount}名
+              </span>
+              <span className="px-2 py-0.5 rounded border bg-[#d1fae5] border-[#6ee7b7] text-[#065f46] tabular-nums">
+                昇格 {planStats.advancementCount}名
+              </span>
+            </div>
             <div ref={tableScrollRef} onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 bg-white relative", selectedEmp ? "pb-36" : "pb-28")}>
               <div ref={tableStickyHeaderRef} className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs sticky top-0 z-30 shrink-0 shadow-sm">
-                <div className="w-[140px] p-2 border-r flex items-center justify-center text-slate-600">配置先</div>
-                <div className="flex-1 p-2 text-center border-r bg-slate-200/50 flex flex-col justify-center">
+                <div className="w-[140px] px-2 py-1 border-r flex items-center justify-center text-slate-600">配置先</div>
+                <div className="flex-1 px-2 py-1 text-center border-r bg-slate-200/50 flex flex-col justify-center">
                   <div>今年度（現行）{getEraFormattedYear(targetYear - 1)}</div>
                   <div className="text-[10px] font-normal text-slate-900 mt-0.5">{currentSummary}</div>
                 </div>
-                <div className="flex-1 p-2 text-[#065084] text-center bg-blue-100/50 flex flex-col justify-center">
+                <div className="flex-1 px-2 py-1 text-[#065084] text-center bg-blue-100/50 flex flex-col justify-center">
                   <div>来年度（新組織）{getEraFormattedYear(targetYear)}</div>
                   <div className="text-[10px] font-normal text-blue-950 mt-0.5">{nextSummary}</div>
                 </div>

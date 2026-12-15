@@ -1,5 +1,5 @@
-import { getGradeLevel, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountTransition, generateGradeSummary, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan } from '../helpers.js';
-import { getCellBorders } from './excelHelpers.js';
+import { getGradeLevel, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountTransition, generateGradeSummary, computePlanSummaryStats, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan } from '../helpers.js';
+import { getCellBorders, buildExcelTitleWithSummaryRichText } from './excelHelpers.js';
 
 export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, showCount = true) => {
   const allHistoryYears = new Set();
@@ -43,8 +43,11 @@ export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, de
   });
   ws.pageSetup.printTitlesRow = '1:6';
 
-  ws.getRow(1).values = [fileName];
-  ws.getRow(1).font = { name: 'BIZ UDPゴシック', bold: true, size: 12, color: { argb: 'FF1E293B' } };
+  const planStats = computePlanSummaryStats(employees);
+  ws.mergeCells('A1:N1');
+  const a1 = ws.getCell('A1');
+  a1.value = buildExcelTitleWithSummaryRichText(fileName, planStats, 11, 9.5);
+  a1.alignment = { shrinkToFit: true, vertical: 'middle' };
   
   const curSummary = generateGradeSummary(employees, false);
   ws.getRow(2).values = [`【${targetYear - 1}(R${targetYear - 2019})】 ${curSummary}`];

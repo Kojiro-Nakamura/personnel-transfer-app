@@ -1,6 +1,6 @@
-import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountTransition, generateGradeSummary, isPromotedGrade, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber } from '../helpers.js';
+import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountTransition, generateGradeSummary, computePlanSummaryStats, isPromotedGrade, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber } from '../helpers.js';
 import { GRADE_LEVELS } from '../../constants/config.js';
-import { defaultFont, headerFont, thickBorderStyle, getCellBorders } from './excelHelpers.js';
+import { defaultFont, headerFont, thickBorderStyle, getCellBorders, buildExcelTitleWithSummaryRichText } from './excelHelpers.js';
 
 // --- 人事異動案（Excel）出力 ---
 export const addPlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, showCount = true) => {
@@ -86,10 +86,12 @@ export const addPlanSheet = (workbook, sheetName, fileName, targetYear, departme
     ? cleanFileName 
     : cleanFileName + filterSuffix;
 
+  const planStats = computePlanSummaryStats(employees);
   const r1 = ws.getRow(1);
-  r1.values = [`${targetYear}年度(R${targetYear - 2018})人事異動案 【${displayFileName}】`];
-  r1.font = { name: 'BIZ UDPゴシック', size: 8, bold: true };
-  r1.height = 13;
+  ws.mergeCells('A1:P1');
+  r1.getCell(1).value = buildExcelTitleWithSummaryRichText(`${targetYear}年度(R${targetYear - 2018})人事異動案 【${displayFileName}】`, planStats, 8.5, 8.5);
+  r1.getCell(1).alignment = { vertical: 'middle', wrapText: false, shrinkToFit: true };
+  r1.height = 14;
 
   const r2 = ws.getRow(2);
   r2.values = [`【${targetYear - 1}(R${targetYear - 2019})】 ${currSummaryStr}`];
@@ -103,7 +105,7 @@ export const addPlanSheet = (workbook, sheetName, fileName, targetYear, departme
   r3.getCell(18).value = '＜参考＞';
   r3.getCell(18).font = { name: 'BIZ UDPゴシック', size: 8, bold: true, color: { argb: 'FF000000' } };
 
-  [1, 2, 3].forEach(rn => {
+  [2, 3].forEach(rn => {
     ws.getRow(rn).getCell(1).alignment = { vertical: 'middle', wrapText: false };
   });
 

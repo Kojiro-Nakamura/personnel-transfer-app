@@ -12,7 +12,9 @@ import {
   getGradeLevel,
   getEmpCurrentYears,
   getEraFormattedYear,
-  getEraSuffix
+  getEraSuffix,
+  computePlanSummaryStats,
+  formatPlanSummaryText
 } from './helpers.js';
 import { GRADE_LEVELS, GRADE_OPTIONS } from '../constants/config.js';
 import { APP_VERSION } from '../constants/version.js';
@@ -72,22 +74,6 @@ function getShortGradeFilterLabel(grade) {
   if (grade.includes('補佐級I')) return '補佐Ⅰ+';
   if (grade.includes('係長級')) return '係長級+';
   return grade + '+';
-}
-
-function computeStructuredStats(emps, isNext) {
-  let total = 0;
-  let excludeCount = 0;
-  emps.forEach(emp => {
-    const deptId = isNext ? emp.departmentId : emp.currentDeptId;
-    if (!deptId || deptId === 'unassigned' || deptId === 'retired') return;
-    const excludeVal = isNext ? emp.nextExclude : emp.currentExclude;
-    if (excludeVal && excludeVal.trim() !== '') {
-      excludeCount++;
-      return;
-    }
-    total++;
-  });
-  return { total, excludeCount };
 }
 
 function buildEmployeeMetaMap(employees, departments, targetYear) {
@@ -470,13 +456,8 @@ export function buildPlanStandaloneHtml({
 
   const currSummaryStr = generateGradeSummary(employees, false);
   const nextSummaryStr = generateGradeSummary(employees, true);
-  const currStats = computeStructuredStats(employees, false);
-  const nextStats = computeStructuredStats(employees, true);
-
-  let promotedCount = 0;
-  Object.values(empMetaMap).forEach(m => {
-    if (m.isPromoted) promotedCount++;
-  });
+  const planStats = computePlanSummaryStats(employees);
+  const kpiPlainText = formatPlanSummaryText(planStats);
 
   const gradeFilters = [
     { level: 0, fullLabel: '全件表示', shortLabel: '全件', color: '' }
@@ -519,9 +500,12 @@ export function buildPlanStandaloneHtml({
     summary: {
       currText: currSummaryStr,
       nextText: nextSummaryStr,
-      currStats,
-      nextStats,
-      promotedCount
+      currStats: planStats.curr,
+      nextStats: planStats.next,
+      diffText: planStats.diffText,
+      promotionCount: planStats.promotionCount,
+      advancementCount: planStats.advancementCount,
+      kpiPlainText
     },
     depts: Array.from(deptMetaMap.values()),
     groups: Array.from(groupMetaMap.values()),
@@ -930,6 +914,7 @@ export function buildPlanStandaloneHtml({
     .kpi-curr { background: var(--hdr-amber); border-color: #fcd34d; color: #78350f; }
     .kpi-next { background: var(--hdr-blue); border-color: #93c5fd; color: #1e3a8a; }
     .kpi-promo { background: #fae8ff; border-color: #f0abfc; color: #86198f; }
+    .kpi-adv { background: #d1fae5; border-color: #6ee7b7; color: #065f46; }
 
     .summary-toggle {
       font-size: 11px;
@@ -1985,7 +1970,9 @@ export function buildPlanStandaloneHtml({
 
         // Print Header
         document.getElementById('printHeaderArea').innerHTML =
-          '<h2>' + esc(headingText) + ' 【' + esc(PAYLOAD.cleanBaseName) + '】</h2>' +
+          '<h2>' + esc(headingText) + ' 【' + esc(PAYLOAD.cleanBaseName) + '】' +
+            '<span style="font-size:10px;font-weight:700;margin-left:10px;color:#0f172a;">' + esc(PAYLOAD.summary.kpiPlainText || '') + '</span>' +
+          '</h2>' +
           '<div class="print-summary-lines">' +
             '<div>【' + esc(PAYLOAD.currEraFull) + '】 ' + esc(PAYLOAD.summary.currText) + '</div>' +
             '<div>【' + esc(PAYLOAD.nextEraFull) + '】 ' + esc(PAYLOAD.summary.nextText) + '</div>' +
@@ -2003,14 +1990,13 @@ export function buildPlanStandaloneHtml({
         var cs = PAYLOAD.summary.currStats;
         var ns = PAYLOAD.summary.nextStats;
         var diff = ns.total - cs.total;
-        var diffStr = diff > 0 ? ('+' + diff) : String(diff);
+        var diffStr = PAYLOAD.summary.diffText || (diff > 0 ? ('+' + diff) : String(diff));
         var kpiHtml =
           '<span class="kpi-tag kpi-curr">今年度 ' + cs.total + '名' + (cs.excludeCount ? '(他' + cs.excludeCount + ')' : '') + '</span>' +
           '<span style="color:#64748b;">→</span>' +
-          '<span class="kpi-tag kpi-next">来年度 ' + ns.total + '名' + (ns.excludeCount ? '(他' + ns.excludeCount + ')' : '') + ' (' + diffStr + ')</span>';
-        if (PAYLOAD.summary.promotedCount > 0) {
-          kpiHtml += '<span class="kpi-tag kpi-promo">昇任 ' + PAYLOAD.summary.promotedCount + '名</span>';
-        }
+          '<span class="kpi-tag kpi-next">来年度 ' + ns.total + '名' + (ns.excludeCount ? '(他' + ns.excludeCount + ')' : '') + ' (' + diffStr + ')</span>' +
+          '<span class="kpi-tag kpi-promo">昇任 ' + (PAYLOAD.summary.promotionCount || 0) + '名</span>' +
+          '<span class="kpi-tag kpi-adv">昇格 ' + (PAYLOAD.summary.advancementCount || 0) + '名</span>';
         document.getElementById('summaryKpis').innerHTML = kpiHtml;
 
         var legendChips = PAYLOAD.promoLegend.map(function(p) {
