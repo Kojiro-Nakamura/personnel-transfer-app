@@ -39,9 +39,10 @@ export const AppContent = () => {
   const simWindowRef = useRef(null);
   const tableContainerRef = useRef(null);
   const tableScrollRef = useRef(null);
-  const tableStickyHeaderRef = useRef(null);
+  const tableContentRef = useRef(null);
   const highlightTimerRef = useRef(null);
   const [tableWidthTier, setTableWidthTier] = useState(0);
+  const [tableScrollbarWidth, setTableScrollbarWidth] = useState(0);
   const [highlightedDeptId, setHighlightedDeptId] = useState(null);
 
   useEffect(() => {
@@ -196,6 +197,21 @@ export const AppContent = () => {
   const nextSummary = useMemo(() => generateGradeSummary(employees, true), [employees]);
   const planStats = useMemo(() => computePlanSummaryStats(employees), [employees]);
 
+  useEffect(() => {
+    const scrollEl = tableScrollRef.current;
+    if (!scrollEl) return;
+    const updateScrollbar = () => {
+      const nextW = Math.max(0, scrollEl.offsetWidth - scrollEl.clientWidth);
+      setTableScrollbarWidth(prev => (prev === nextW ? prev : nextW));
+    };
+    updateScrollbar();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateScrollbar);
+    ro.observe(scrollEl);
+    if (tableContentRef.current) ro.observe(tableContentRef.current);
+    return () => ro.disconnect();
+  }, [regDepts.length, collapsedDepts, filterLevel, zoom]);
+
   useEffect(() => { 
     document.title = `人事異動案作成アプリ ${APP_VERSION}`; 
     document.documentElement.lang = "ja"; 
@@ -255,11 +271,10 @@ export const AppContent = () => {
       const targetEl = el.querySelector(`[data-dept-id="${escapedId}"]`);
       if (!targetEl) return;
 
-      const stickyH = tableStickyHeaderRef.current?.offsetHeight || 0;
       const rawTop = targetEl.offsetParent === el
         ? targetEl.offsetTop
         : el.scrollTop + (targetEl.getBoundingClientRect().top - el.getBoundingClientRect().top) / actZoom;
-      el.scrollTo({ top: Math.max(0, rawTop - stickyH), behavior: 'smooth' });
+      el.scrollTo({ top: Math.max(0, rawTop), behavior: 'smooth' });
     };
 
     if (wasCollapsed) {
@@ -438,44 +453,51 @@ export const AppContent = () => {
         <main className="absolute top-0 left-0 p-2 flex" style={{ transform: actZoom !== 1 ? `scale(${actZoom})` : 'none', transformOrigin: 'top left', width: `${100/actZoom}%`, height: `${100/actZoom}%` }}>
           <div className="flex flex-col md:flex-row gap-2 w-full h-full">
             <div ref={tableContainerRef} className={cx("flex-1 w-full bg-white rounded shadow-sm border border-slate-400 flex flex-col h-full overflow-hidden", tableWidthClasses)}>
-            <div id="app-plan-summary-bar" className="flex items-center gap-1.5 flex-wrap px-2.5 py-1 bg-slate-50 border-b border-slate-300 text-[11.5px] font-bold shrink-0">
-              <span className="px-2 py-0.5 rounded border bg-[#fef3c7] border-[#fcd34d] text-[#78350f] tabular-nums">
-                今年度 {planStats.curr.total}名{planStats.curr.excludeCount > 0 ? `(他${planStats.curr.excludeCount})` : ''}
-              </span>
-              <span className="text-slate-500">→</span>
-              <span className="px-2 py-0.5 rounded border bg-[#dbeafe] border-[#93c5fd] text-[#1e3a8a] tabular-nums">
-                来年度 {planStats.next.total}名{planStats.next.excludeCount > 0 ? `(他${planStats.next.excludeCount})` : ''} ({planStats.diffText})
-              </span>
-              <span className="px-2 py-0.5 rounded border bg-[#fae8ff] border-[#f0abfc] text-[#86198f] tabular-nums">
-                昇任 {planStats.promotionCount}名
-              </span>
-              <span className="px-2 py-0.5 rounded border bg-[#d1fae5] border-[#6ee7b7] text-[#065f46] tabular-nums">
-                昇格 {planStats.advancementCount}名
-              </span>
-            </div>
-            <div ref={tableScrollRef} onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 bg-white relative", selectedEmp ? "pb-36" : "pb-28")}>
-              <div ref={tableStickyHeaderRef} className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs sticky top-0 z-30 shrink-0 shadow-sm">
-                <div className="w-[140px] px-2 py-1 border-r flex items-center justify-center text-slate-600">配置先</div>
-                <div className="flex-1 px-2 py-1 text-center border-r bg-slate-200/50 flex flex-col justify-center">
-                  <div>今年度（現行）{getEraFormattedYear(targetYear - 1)}</div>
-                  <div className="text-[10px] font-normal text-slate-900 mt-0.5">{currentSummary}</div>
+              <div className="shrink-0 bg-slate-100 relative z-20">
+                <div id="app-plan-summary-bar" className="flex items-center gap-1.5 flex-wrap px-2.5 py-1 bg-slate-50 border-b border-slate-300 text-[11.5px] font-bold">
+                  <span className="px-2 py-0.5 rounded border bg-[#fef3c7] border-[#fcd34d] text-[#78350f] tabular-nums">
+                    今年度 {planStats.curr.total}名{planStats.curr.excludeCount > 0 ? `(他${planStats.curr.excludeCount})` : ''}
+                  </span>
+                  <span className="text-slate-500">→</span>
+                  <span className="px-2 py-0.5 rounded border bg-[#dbeafe] border-[#93c5fd] text-[#1e3a8a] tabular-nums">
+                    来年度 {planStats.next.total}名{planStats.next.excludeCount > 0 ? `(他${planStats.next.excludeCount})` : ''} ({planStats.diffText})
+                  </span>
+                  <span className="px-2 py-0.5 rounded border bg-[#fae8ff] border-[#f0abfc] text-[#86198f] tabular-nums">
+                    昇任 {planStats.promotionCount}名
+                  </span>
+                  <span className="px-2 py-0.5 rounded border bg-[#d1fae5] border-[#6ee7b7] text-[#065f46] tabular-nums">
+                    昇格 {planStats.advancementCount}名
+                  </span>
                 </div>
-                <div className="flex-1 px-2 py-1 text-[#065084] text-center bg-blue-100/50 flex flex-col justify-center">
-                  <div>来年度（新組織）{getEraFormattedYear(targetYear)}</div>
-                  <div className="text-[10px] font-normal text-blue-950 mt-0.5">{nextSummary}</div>
+                <div id="app-table-header" className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs shadow-sm">
+                  <div className="w-[140px] px-2 py-1 border-r flex items-center justify-center text-slate-600 shrink-0">配置先</div>
+                  <div className="flex-1 px-2 py-1 text-center border-r bg-slate-200/50 flex flex-col justify-center">
+                    <div>今年度（現行）{getEraFormattedYear(targetYear - 1)}</div>
+                    <div className="text-[10px] font-normal text-slate-900 mt-0.5">{currentSummary}</div>
+                  </div>
+                  <div className="flex-1 px-2 py-1 text-[#065084] text-center bg-blue-100/50 flex flex-col justify-center">
+                    <div>来年度（新組織）{getEraFormattedYear(targetYear)}</div>
+                    <div className="text-[10px] font-normal text-blue-950 mt-0.5">{nextSummary}</div>
+                  </div>
+                  <div className="w-[40px] border-l border-slate-500 flex items-center justify-center bg-slate-200 text-[10px] text-slate-600 shrink-0">メモ</div>
+                  {tableScrollbarWidth > 0 && (
+                    <div className="bg-slate-200 border-l border-slate-300 shrink-0" style={{ width: `${tableScrollbarWidth}px` }} aria-hidden="true" />
+                  )}
                 </div>
-                <div className="w-[40px] border-l border-slate-500 flex items-center justify-center bg-slate-200 text-[10px] text-slate-600">メモ</div>
               </div>
-              {regDepts.map((d, i) => (
-                <DepartmentBlock 
-                  key={d.id} dept={d} 
-                  isHighlighted={highlightedDeptId === d.id}
-                  onMoveUp={i > 0 ? () => mutations.moveDepartment(d.id, 'up') : undefined} 
-                  onMoveDown={i < regDepts.length - 1 ? () => mutations.moveDepartment(d.id, 'down') : undefined} 
-                />
-              ))}
+              <div ref={tableScrollRef} onScroll={() => hoverStore?.markScrolling()} className={cx("overflow-y-auto flex-1 min-h-0 bg-white relative", selectedEmp ? "pb-36" : "pb-28")}>
+                <div ref={tableContentRef}>
+                  {regDepts.map((d, i) => (
+                    <DepartmentBlock 
+                      key={d.id} dept={d} 
+                      isHighlighted={highlightedDeptId === d.id}
+                      onMoveUp={i > 0 ? () => mutations.moveDepartment(d.id, 'up') : undefined} 
+                      onMoveDown={i < regDepts.length - 1 ? () => mutations.moveDepartment(d.id, 'down') : undefined} 
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
-          </div>
           <AppSidebar />
         </div>
       </main>
