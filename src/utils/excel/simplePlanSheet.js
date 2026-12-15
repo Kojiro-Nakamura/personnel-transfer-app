@@ -1,5 +1,5 @@
 import { getGradeLevel, calculateAge, getPromotedBgColorCode, traverseOrgTree, getCounts, formatCountTransition, generateGradeSummary, computePlanSummaryStats, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan } from '../helpers.js';
-import { getCellBorders, buildExcelTitleWithSummaryRichText } from './excelHelpers.js';
+import { getCellBorders } from './excelHelpers.js';
 
 export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, showCount = true) => {
   const allHistoryYears = new Set();
@@ -44,10 +44,8 @@ export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, de
   ws.pageSetup.printTitlesRow = '1:6';
 
   const planStats = computePlanSummaryStats(employees);
-  ws.mergeCells('A1:N1');
-  const a1 = ws.getCell('A1');
-  a1.value = buildExcelTitleWithSummaryRichText(fileName, planStats, 11, 9.5);
-  a1.alignment = { shrinkToFit: true, vertical: 'middle' };
+  ws.getRow(1).values = [fileName];
+  ws.getRow(1).font = { name: 'BIZ UDPゴシック', bold: true, size: 12, color: { argb: 'FF1E293B' } };
   
   const curSummary = generateGradeSummary(employees, false);
   ws.getRow(2).values = [`【${targetYear - 1}(R${targetYear - 2019})】 ${curSummary}`];
@@ -100,7 +98,7 @@ export const addSimplePlanSheet = (workbook, sheetName, fileName, targetYear, de
   }
 
   const r5 = ws.getRow(5);
-  const r5Vals = ['部署名', '配属希望', '特殊事情', `今年度（${targetYear - 1}(R${targetYear - 2019})）`, '', '', '', '', `来年度（${targetYear}(R${targetYear - 2018})）`, '', '', '', '', '', ''];
+  const r5Vals = ['部署名', '配属希望', '特殊事情', `今年度（${targetYear - 1}(R${targetYear - 2019})）　${planStats.currCountLabel}`, '', '', '', '', `来年度（${targetYear}(R${targetYear - 2018})）　${planStats.nextCountLabel}`, '', '', '', '', '', ''];
   const currentEraShort = `R${targetYear - 2019}`;
   r5Vals.push('氏名', `${currentEraShort}年齢`, 'フリガナ', '基本情報', '', '', '', '', '', '', '', '昇級年度', '', '', '', '', '', '', '', '', '');
   historyYears.forEach((y, i) => {

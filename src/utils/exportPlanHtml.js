@@ -13,8 +13,7 @@ import {
   getEmpCurrentYears,
   getEraFormattedYear,
   getEraSuffix,
-  computePlanSummaryStats,
-  formatPlanSummaryText
+  computePlanSummaryStats
 } from './helpers.js';
 import { GRADE_LEVELS, GRADE_OPTIONS } from '../constants/config.js';
 import { APP_VERSION } from '../constants/version.js';
@@ -457,7 +456,6 @@ export function buildPlanStandaloneHtml({
   const currSummaryStr = generateGradeSummary(employees, false);
   const nextSummaryStr = generateGradeSummary(employees, true);
   const planStats = computePlanSummaryStats(employees);
-  const kpiPlainText = formatPlanSummaryText(planStats);
 
   const gradeFilters = [
     { level: 0, fullLabel: '全件表示', shortLabel: '全件', color: '' }
@@ -503,9 +501,8 @@ export function buildPlanStandaloneHtml({
       currStats: planStats.curr,
       nextStats: planStats.next,
       diffText: planStats.diffText,
-      promotionCount: planStats.promotionCount,
-      advancementCount: planStats.advancementCount,
-      kpiPlainText
+      currCountLabel: planStats.currCountLabel,
+      nextCountLabel: planStats.nextCountLabel
     },
     depts: Array.from(deptMetaMap.values()),
     groups: Array.from(groupMetaMap.values()),
@@ -885,36 +882,39 @@ export function buildPlanStandaloneHtml({
     }
 
     .summary-header {
-      padding: 6px 10px;
+      padding: 4px 10px;
       background: #f8fafc;
       border-bottom: 1px solid #e2e8f0;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 8px;
       cursor: pointer;
       user-select: none;
     }
 
-    .summary-kpis {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      font-size: 11.5px;
+    .th-count-badge {
+      display: inline-block;
+      font-size: 11px;
       font-weight: 700;
-    }
-
-    .kpi-tag {
-      padding: 1px 7px;
+      padding: 0 6px;
       border-radius: 4px;
-      border: 1px solid transparent;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+      vertical-align: middle;
     }
 
-    .kpi-curr { background: var(--hdr-amber); border-color: #fcd34d; color: #78350f; }
-    .kpi-next { background: var(--hdr-blue); border-color: #93c5fd; color: #1e3a8a; }
-    .kpi-promo { background: #fae8ff; border-color: #f0abfc; color: #86198f; }
-    .kpi-adv { background: #d1fae5; border-color: #6ee7b7; color: #065f46; }
+    .th-count-badge.is-curr {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid #f59e0b;
+      color: #78350f;
+    }
+
+    .th-count-badge.is-next {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid #60a5fa;
+      color: #1e3a8a;
+    }
 
     .summary-toggle {
       font-size: 11px;
@@ -1844,7 +1844,6 @@ export function buildPlanStandaloneHtml({
       <!-- Summary & Excel Legend -->
       <section class="summary-card print-hide" id="summaryCard">
         <div class="summary-header" id="summaryToggle">
-          <div class="summary-kpis" id="summaryKpis"></div>
           <span class="summary-toggle" id="summaryToggleLabel">凡例・内訳 ▴</span>
         </div>
         <div class="summary-body" id="summaryBody"></div>
@@ -1970,9 +1969,7 @@ export function buildPlanStandaloneHtml({
 
         // Print Header
         document.getElementById('printHeaderArea').innerHTML =
-          '<h2>' + esc(headingText) + ' 【' + esc(PAYLOAD.cleanBaseName) + '】' +
-            '<span style="font-size:10px;font-weight:700;margin-left:10px;color:#0f172a;">' + esc(PAYLOAD.summary.kpiPlainText || '') + '</span>' +
-          '</h2>' +
+          '<h2>' + esc(headingText) + ' 【' + esc(PAYLOAD.cleanBaseName) + '】</h2>' +
           '<div class="print-summary-lines">' +
             '<div>【' + esc(PAYLOAD.currEraFull) + '】 ' + esc(PAYLOAD.summary.currText) + '</div>' +
             '<div>【' + esc(PAYLOAD.nextEraFull) + '】 ' + esc(PAYLOAD.summary.nextText) + '</div>' +
@@ -1986,18 +1983,12 @@ export function buildPlanStandaloneHtml({
         }).join('');
         document.getElementById('gradeStrip').innerHTML = pillsHtml;
 
-        // Summary KPIs
         var cs = PAYLOAD.summary.currStats;
         var ns = PAYLOAD.summary.nextStats;
         var diff = ns.total - cs.total;
         var diffStr = PAYLOAD.summary.diffText || (diff > 0 ? ('+' + diff) : String(diff));
-        var kpiHtml =
-          '<span class="kpi-tag kpi-curr">今年度 ' + cs.total + '名' + (cs.excludeCount ? '(他' + cs.excludeCount + ')' : '') + '</span>' +
-          '<span style="color:#64748b;">→</span>' +
-          '<span class="kpi-tag kpi-next">来年度 ' + ns.total + '名' + (ns.excludeCount ? '(他' + ns.excludeCount + ')' : '') + ' (' + diffStr + ')</span>' +
-          '<span class="kpi-tag kpi-promo">昇任 ' + (PAYLOAD.summary.promotionCount || 0) + '名</span>' +
-          '<span class="kpi-tag kpi-adv">昇格 ' + (PAYLOAD.summary.advancementCount || 0) + '名</span>';
-        document.getElementById('summaryKpis').innerHTML = kpiHtml;
+        var currCountLabel = PAYLOAD.summary.currCountLabel || (cs.total + '名' + (cs.excludeCount ? '(他' + cs.excludeCount + ')' : ''));
+        var nextCountLabel = PAYLOAD.summary.nextCountLabel || (ns.total + '名' + (ns.excludeCount ? '(他' + ns.excludeCount + ')' : '') + ' (' + diffStr + ')');
 
         var legendChips = PAYLOAD.promoLegend.map(function(p) {
           return '<span class="legend-chip" style="background:' + esc(p.color) + ';">' + esc(p.short) + ':' + esc(p.label) + '</span>';
@@ -2022,8 +2013,8 @@ export function buildPlanStandaloneHtml({
             '<th rowspan="2" class="bg-dept">部署名</th>' +
             '<th rowspan="2" class="bg-orange wish-col" title="配属希望">配属希望</th>' +
             '<th rowspan="2" class="bg-orange wish-col" title="特殊事情">特殊事情</th>' +
-            '<th colspan="5" class="bg-amber b-right-med">今年度（' + esc(PAYLOAD.currEraFull) + '）</th>' +
-            '<th colspan="6" class="bg-blue">来年度（' + esc(PAYLOAD.nextEraFull) + '）</th>' +
+            '<th colspan="5" class="bg-amber b-right-med">今年度（' + esc(PAYLOAD.currEraFull) + '）　<span class="th-count-badge is-curr">' + esc(currCountLabel) + '</span></th>' +
+            '<th colspan="6" class="bg-blue">来年度（' + esc(PAYLOAD.nextEraFull) + '）　<span class="th-count-badge is-next">' + esc(nextCountLabel) + '</span></th>' +
           '</tr>' +
           '<tr class="r-sub">' +
             '<th class="bg-amber">職名</th>' +
@@ -2049,8 +2040,8 @@ export function buildPlanStandaloneHtml({
         // Mobile Slim Table Header (10 columns = 5 Current | 5 Next)
         document.getElementById('mobThead').innerHTML =
           '<tr class="r-top">' +
-            '<th colspan="5" class="bg-amber mid-div">今年度 (' + esc(PAYLOAD.currEraFull) + ')</th>' +
-            '<th colspan="5" class="bg-blue">来年度 (' + esc(PAYLOAD.nextEraFull) + ')</th>' +
+            '<th colspan="5" class="bg-amber mid-div">今年度 (' + esc(PAYLOAD.currEraFull) + ') ' + esc(currCountLabel) + '</th>' +
+            '<th colspan="5" class="bg-blue">来年度 (' + esc(PAYLOAD.nextEraFull) + ') ' + esc(nextCountLabel) + '</th>' +
           '</tr>' +
           '<tr class="r-sub">' +
             '<th class="bg-amber">職名</th>' +

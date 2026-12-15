@@ -1,5 +1,5 @@
 import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, generateGradeSummary, computePlanSummaryStats, isTempRemark, getEmpCurrentYears, calculateServiceYears, formatServiceYearsText, formatDateForDisplay, sortEmployeeList } from '../helpers.js';
-import { getCellBorders, buildExcelTitleWithSummaryRichText } from './excelHelpers.js';
+import { getCellBorders } from './excelHelpers.js';
 
 // --- 職員一覧（Excel）出力 ---
 export const addListSheet = (workbook, sheetName, fileName, targetYear, employees, departments) => {
@@ -115,10 +115,9 @@ export const addListSheet = (workbook, sheetName, fileName, targetYear, employee
 
   const planStats = computePlanSummaryStats(employees);
   const r1 = ws.getRow(1);
-  ws.mergeCells('A1:P1');
-  r1.getCell(1).value = buildExcelTitleWithSummaryRichText(`${targetYear}年度(R${targetYear - 2018})人事異動案 【${fileName.replace(/\.xlsx$/, '')}】`, planStats, 8.5, 8.5);
-  r1.getCell(1).alignment = { vertical: 'middle', wrapText: false, shrinkToFit: true };
-  r1.height = 14;
+  r1.values = [`${targetYear}年度(R${targetYear - 2018})人事異動案 【${fileName.replace(/\.xlsx$/, '')}】`];
+  r1.font = { name: 'BIZ UDPゴシック', size: 8, bold: true };
+  r1.height = 13;
 
   const r2 = ws.getRow(2);
   r2.getCell(1).value = `【${targetYear - 1}(R${targetYear - 2019})】 ${currSummaryStr}`;
@@ -153,13 +152,13 @@ export const addListSheet = (workbook, sheetName, fileName, targetYear, employee
   r3.font = { name: 'BIZ UDPゴシック', size: 8, bold: true, color: { argb: 'FF0369A1' } };
   r3.height = 13;
 
-  [2, 3].forEach(rn => {
+  [1, 2, 3].forEach(rn => {
     ws.getRow(rn).getCell(1).alignment = { vertical: 'middle' };
   });
 
   const r4 = ws.getRow(4);
   r4.height = 13;
-  const headersR4 = ['No.', '氏名', `${currentEraShort}年齢`, 'フリガナ', '基本情報', '', '', '', '', '', '', '', `今年度（現行）${getEraFormattedYear(targetYear - 1)}`, '', '', '', '', '', '', `来年度（新組織）${getEraFormattedYear(targetYear)}`, '', '', '', '', '', '', '昇級年度', '', '', '', '', '', '', '', '', ''];
+  const headersR4 = ['No.', '氏名', `${currentEraShort}年齢`, 'フリガナ', '基本情報', '', '', '', '', '', '', '', `今年度（現行）${getEraFormattedYear(targetYear - 1)}　${planStats.currCountLabel}`, '', '', '', '', '', '', `来年度（新組織）${getEraFormattedYear(targetYear)}　${planStats.nextCountLabel}`, '', '', '', '', '', '', '昇級年度', '', '', '', '', '', '', '', '', ''];
   historyYears.forEach((y, i) => {
     if (i === 0) headersR4.push('履歴');
     else headersR4.push('');

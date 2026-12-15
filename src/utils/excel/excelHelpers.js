@@ -89,36 +89,3 @@ export const getEraYearOnly = (year) => {
   if (year >= 1912) return 'T' + (year - 1911);
   return year.toString();
 };
-
-export const buildExcelTitleWithSummaryRichText = (titleText, stats, titleSize = 11, summarySize = 9.5) => {
-  const cEx = stats.curr.excludeCount > 0 ? `(他${stats.curr.excludeCount})` : '';
-  const nEx = stats.next.excludeCount > 0 ? `(他${stats.next.excludeCount})` : '';
-  return {
-    richText: [
-      {
-        text: `${titleText}　　`,
-        font: { name: 'BIZ UDPゴシック', bold: true, size: titleSize, color: { argb: 'FF1E293B' } }
-      },
-      {
-        text: `今年度 ${stats.curr.total}名${cEx}`,
-        font: { name: 'BIZ UDPゴシック', bold: true, size: summarySize, color: { argb: 'FF78350F' } }
-      },
-      {
-        text: ' → ',
-        font: { name: 'BIZ UDPゴシック', bold: true, size: summarySize, color: { argb: 'FF64748B' } }
-      },
-      {
-        text: `来年度 ${stats.next.total}名${nEx} (${stats.diffText})`,
-        font: { name: 'BIZ UDPゴシック', bold: true, size: summarySize, color: { argb: 'FF1E3A8A' } }
-      },
-      {
-        text: `　昇任 ${stats.promotionCount}名`,
-        font: { name: 'BIZ UDPゴシック', bold: true, size: summarySize, color: { argb: 'FF86198F' } }
-      },
-      {
-        text: `　昇格 ${stats.advancementCount}名`,
-        font: { name: 'BIZ UDPゴシック', bold: true, size: summarySize, color: { argb: 'FF065F46' } }
-      }
-    ]
-  };
-};

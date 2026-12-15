@@ -320,53 +320,9 @@ export const generateGradeSummary = (emps, isNext) => {
   return res;
 };
 
-const getOfficialBaseGradeRank = (grade) => {
-  const g = String(grade || '').trim();
-  if (!g || g === '一般') return 0;
-  if (g.includes('部長級')) return 5;
-  if (g.includes('次長級')) return 4;
-  if (g.includes('所属長級') || g.includes('課長級')) return 3;
-  if (g.includes('補佐級') || g.includes('班長級')) return 2;
-  if (g.includes('係長級')) return 1;
-  return 0;
-};
-
-const isJuniorGeneralTitle = (title) => {
-  const t = String(title || '').trim();
-  if (!t) return false;
-  if (/副主査|主査|主任|班長|課長|主幹|部長|次長|場長|所長/.test(t)) return false;
-  return t === '技師' || t === '研究員' || t === '主事' || t.includes('技師');
-};
-
-export const classifyEmployeePromotion = (emp) => {
-  if (!emp || emp.isArchived || emp.departmentId === 'retired') return '';
-
-  const cLevel = getGradeLevel(emp.currentGrade);
-  const nLevel = getGradeLevel(emp.nextGrade);
-  const cRank = getOfficialBaseGradeRank(emp.currentGrade);
-  const nRank = getOfficialBaseGradeRank(emp.nextGrade);
-
-  if (nLevel > cLevel && nRank > cRank) {
-    return 'promotion';
-  }
-  if (nLevel > cLevel && nRank === cRank) {
-    return 'advancement';
-  }
-  if (cRank === 0 && nRank === 0) {
-    const nextRemark = String(emp.nextEmploymentType || '');
-    const isReemployedOrTemp = isTempRemark(nextRemark) || /再任用|再フル|再短|定年前/.test(nextRemark);
-    if (!isReemployedOrTemp && isJuniorGeneralTitle(emp.currentTitle) && String(emp.nextTitle || '').trim().includes('副主査')) {
-      return 'advancement';
-    }
-  }
-  return '';
-};
-
 export const computePlanSummaryStats = (employees = []) => {
   const curr = { total: 0, excludeCount: 0 };
   const next = { total: 0, excludeCount: 0 };
-  let promotionCount = 0;
-  let advancementCount = 0;
 
   (employees || []).forEach(emp => {
     if (!emp || emp.isArchived) return;
@@ -384,30 +340,21 @@ export const computePlanSummaryStats = (employees = []) => {
       if (nEx && String(nEx).trim() !== '') next.excludeCount++;
       else next.total++;
     }
-
-    const kind = classifyEmployeePromotion(emp);
-    if (kind === 'promotion') promotionCount++;
-    else if (kind === 'advancement') advancementCount++;
   });
 
   const diff = next.total - curr.total;
   const diffText = diff > 0 ? `+${diff}` : String(diff);
+  const currCountLabel = `${curr.total}名${curr.excludeCount > 0 ? `(他${curr.excludeCount})` : ''}`;
+  const nextCountLabel = `${next.total}名${next.excludeCount > 0 ? `(他${next.excludeCount})` : ''} (${diffText})`;
 
   return {
     curr,
     next,
     diff,
     diffText,
-    promotionCount,
-    advancementCount
+    currCountLabel,
+    nextCountLabel
   };
-};
-
-export const formatPlanSummaryText = (stats) => {
-  if (!stats) return '';
-  const cEx = stats.curr.excludeCount > 0 ? `(他${stats.curr.excludeCount})` : '';
-  const nEx = stats.next.excludeCount > 0 ? `(他${stats.next.excludeCount})` : '';
-  return `今年度 ${stats.curr.total}名${cEx} → 来年度 ${stats.next.total}名${nEx} (${stats.diffText})　昇任 ${stats.promotionCount}名　昇格 ${stats.advancementCount}名`;
 };
 
 export const filterDirects = (list, filterLevel, isNext) => {

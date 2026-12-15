@@ -1,5 +1,4 @@
 import { getGradeLevel, getEraFormattedYear, calculateAge, getPromotedBgColorCode, generateGradeSummary, computePlanSummaryStats, isTempRemark, calculateServiceYears, formatPromoDateWithEra, formatServiceYearsText, formatDateForDisplay, getFormattedNameForPlan, shouldOmitEmployeeNumber } from '../helpers.js';
-import { buildExcelTitleWithSummaryRichText } from './excelHelpers.js';
 
 export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYear, departments, deptMap, currMap, nextMap, employees, notes, filterLevel, _showCount = true) => {
   const allHistoryYears = new Set();
@@ -82,10 +81,8 @@ export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYea
   ];
 
   const planStats = computePlanSummaryStats(employees);
-  ws.mergeCells('A1:Q1');
-  const a1 = ws.getCell('A1');
-  a1.value = buildExcelTitleWithSummaryRichText(fileName, planStats, 11, 9.5);
-  a1.alignment = { shrinkToFit: true, vertical: 'middle' };
+  ws.getRow(1).values = [fileName];
+  ws.getRow(1).font = { name: 'BIZ UDPゴシック', bold: true, size: 12, color: { argb: 'FF1E293B' } };
 
   const curSummary = generateGradeSummary(employees, false);
   ws.getRow(2).values = [`【${targetYear - 1}(R${targetYear - 2019})】 ${curSummary}`];
@@ -134,7 +131,7 @@ export const addCurrentBasePlanSheet = (workbook, sheetName, fileName, targetYea
   r3.getCell(19).font = { name: 'BIZ UDPゴシック', size: 8, bold: true, color: { argb: 'FF000000' } };
 
   const r4 = ws.getRow(4);
-  const r4Vals = ['部署名', '班・グループ', 'ポスト', `今年度（${targetYear - 1}(R${targetYear - 2019})）`, '', '', '', '', '', '', `来年度（${targetYear}(R${targetYear - 2018})）`, '', '', '', '', '', ''];
+  const r4Vals = ['部署名', '班・グループ', 'ポスト', `今年度（${targetYear - 1}(R${targetYear - 2019})）　${planStats.currCountLabel}`, '', '', '', '', '', '', `来年度（${targetYear}(R${targetYear - 2018})）　${planStats.nextCountLabel}`, '', '', '', '', '', ''];
   const currentEraShort = getEraFormattedYear(targetYear - 1).split('(')[1].replace(')', '');
   r4Vals.push('', '氏名', `${currentEraShort}年齢`, 'フリガナ', '基本情報', '', '', '', '', '', '', '', '昇任年等', '', '', '', '', '', '', '', '', '');
   historyYears.forEach((y, i) => {

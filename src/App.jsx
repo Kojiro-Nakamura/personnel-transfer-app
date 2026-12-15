@@ -454,29 +454,24 @@ export const AppContent = () => {
           <div className="flex flex-col md:flex-row gap-2 w-full h-full">
             <div ref={tableContainerRef} className={cx("flex-1 w-full bg-white rounded shadow-sm border border-slate-400 flex flex-col h-full overflow-hidden", tableWidthClasses)}>
               <div className="shrink-0 bg-slate-100 relative z-20">
-                <div id="app-plan-summary-bar" className="flex items-center gap-1.5 flex-wrap px-2.5 py-1 bg-slate-50 border-b border-slate-300 text-[11.5px] font-bold">
-                  <span className="px-2 py-0.5 rounded border bg-[#fef3c7] border-[#fcd34d] text-[#78350f] tabular-nums">
-                    今年度 {planStats.curr.total}名{planStats.curr.excludeCount > 0 ? `(他${planStats.curr.excludeCount})` : ''}
-                  </span>
-                  <span className="text-slate-500">→</span>
-                  <span className="px-2 py-0.5 rounded border bg-[#dbeafe] border-[#93c5fd] text-[#1e3a8a] tabular-nums">
-                    来年度 {planStats.next.total}名{planStats.next.excludeCount > 0 ? `(他${planStats.next.excludeCount})` : ''} ({planStats.diffText})
-                  </span>
-                  <span className="px-2 py-0.5 rounded border bg-[#fae8ff] border-[#f0abfc] text-[#86198f] tabular-nums">
-                    昇任 {planStats.promotionCount}名
-                  </span>
-                  <span className="px-2 py-0.5 rounded border bg-[#d1fae5] border-[#6ee7b7] text-[#065f46] tabular-nums">
-                    昇格 {planStats.advancementCount}名
-                  </span>
-                </div>
                 <div id="app-table-header" className="flex bg-slate-100 border-b-2 border-slate-400 font-bold text-xs shadow-sm">
                   <div className="w-[140px] px-2 py-1 border-r flex items-center justify-center text-slate-600 shrink-0">配置先</div>
-                  <div className="flex-1 px-2 py-1 text-center border-r bg-slate-200/50 flex flex-col justify-center">
-                    <div>今年度（現行）{getEraFormattedYear(targetYear - 1)}</div>
+                  <div className="flex-1 px-2 py-1.5 text-center border-r bg-slate-200/50 flex flex-col justify-center">
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      <span>今年度（現行）{getEraFormattedYear(targetYear - 1)}</span>
+                      <span className="px-1.5 py-0.5 rounded border bg-[#fef3c7] border-[#fcd34d] text-[#78350f] text-[11px] leading-none tabular-nums">
+                        {planStats.currCountLabel}
+                      </span>
+                    </div>
                     <div className="text-[10px] font-normal text-slate-900 mt-0.5">{currentSummary}</div>
                   </div>
-                  <div className="flex-1 px-2 py-1 text-[#065084] text-center bg-blue-100/50 flex flex-col justify-center">
-                    <div>来年度（新組織）{getEraFormattedYear(targetYear)}</div>
+                  <div className="flex-1 px-2 py-1.5 text-[#065084] text-center bg-blue-100/50 flex flex-col justify-center">
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      <span>来年度（新組織）{getEraFormattedYear(targetYear)}</span>
+                      <span className="px-1.5 py-0.5 rounded border bg-[#dbeafe] border-[#93c5fd] text-[#1e3a8a] text-[11px] leading-none tabular-nums">
+                        {planStats.nextCountLabel}
+                      </span>
+                    </div>
                     <div className="text-[10px] font-normal text-blue-950 mt-0.5">{nextSummary}</div>
                   </div>
                   <div className="w-[40px] border-l border-slate-500 flex items-center justify-center bg-slate-200 text-[10px] text-slate-600 shrink-0">メモ</div>
