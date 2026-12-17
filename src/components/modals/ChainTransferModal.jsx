@@ -477,7 +477,8 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
       movesByToPost,
       targetYear,
       currentFileName,
-      departments
+      departments,
+      employees
     });
 
     desigRows = sortData(desigRows, designatedSortKey, designatedSortOrder);

@@ -1,5 +1,6 @@
 import { GRADE_LEVELS } from '../constants/config.js';
 import {
+  buildDeptMap,
   buildHonchoDeptIdSet,
   getEmpCurrentYears,
   getEmpTitleYears,
@@ -8,7 +9,8 @@ import {
   getPromoRemark,
   isAssistant2Grade,
   isAssistant3Grade,
-  isTempRemark
+  isTempRemark,
+  traverseOrgTree
 } from './helpers.js';
 
 const OFFICIAL_JOB_TYPES = [
@@ -161,7 +163,8 @@ export const buildDesignatedTransferRows = ({
   movesByToPost = {},
   targetYear,
   currentFileName = '',
-  departments = []
+  departments = [],
+  employees = []
 }) => {
   const ownJob = inferOwnJobName(currentFileName);
   const honchoDeptIds = buildHonchoDeptIdSet(departments);
@@ -169,6 +172,51 @@ export const buildDesignatedTransferRows = ({
   (departments || []).forEach(d => {
     if (d) deptById[d.id] = d;
   });
+
+  let effectiveEmployees = employees;
+  if (!effectiveEmployees || effectiveEmployees.length === 0) {
+    const empMap = new Map();
+    [...(moves || []), ...(retentions || [])].forEach(m => {
+      if (m && m.emp) {
+        const key = m.emp.id !== undefined ? m.emp.id : m.emp;
+        if (!empMap.has(key)) empMap.set(key, m.emp);
+      }
+    });
+    effectiveEmployees = Array.from(empMap.values());
+  }
+
+  const normalizedDepartments = (departments || []).filter(Boolean).map(d => ({
+    ...d,
+    posts: d.posts || [],
+    groups: (d.groups || []).map(g => ({
+      ...g,
+      posts: g.posts || []
+    }))
+  }));
+
+  const { deptMap, currMap, nextMap } = buildDeptMap(normalizedDepartments, effectiveEmployees);
+  const currOrderMap = {};
+  const nextOrderMap = {};
+  let orgIdx = 0;
+  traverseOrgTree(normalizedDepartments, deptMap, currMap, nextMap, 0, (dept, group, title, curr, nxt, type) => {
+    if (type === 'system') return;
+    if (curr) currOrderMap[curr.id] = orgIdx;
+    if (nxt) nextOrderMap[nxt.id] = orgIdx;
+    orgIdx++;
+  });
+
+  const getRowMainOrder = (row) => {
+    const predId = row.predecessor?.emp?.id;
+    if (predId !== undefined && currOrderMap[predId] !== undefined) {
+      return currOrderMap[predId];
+    }
+    const succId = row.successor?.emp?.id;
+    if (succId !== undefined && nextOrderMap[succId] !== undefined) {
+      return nextOrderMap[succId];
+    }
+    return Number.MAX_SAFE_INTEGER;
+  };
+
   const rawRows = [];
   const usedToMoves = new Set();
 
@@ -369,7 +417,7 @@ export const buildDesignatedTransferRows = ({
     pushPairRows(move, predSt, move, succSt, true);
   });
 
-  const desigRows = rawRows.map(row => {
+  const wrappedRows = rawRows.map((row, origIdx) => {
     const { isRetention, predSt, succSt } = row;
     const pred = row.predecessor?.emp || {};
     const succ = row.successor?.emp || {};
@@ -500,54 +548,49 @@ export const buildDesignatedTransferRows = ({
     }
 
     return {
-      postLabel: row.postLabel,
-      gradeLabel: row.gradeLabel,
-      predName,
-      predAge,
-      predBirthDate,
-      predCurrentYears,
-      predTitleYears,
-      predGradeYears,
-      predReason,
-      succName: displaySuccName,
-      succAge: displaySuccAge,
-      succCurrentYears: displaySuccCurrentYears,
-      succTitleYears: displaySuccTitleYears,
-      succGradeYears: displaySuccGradeYears,
-      succPostLabel: displaySuccPostLabel,
-      succRemark
+      data: {
+        postLabel: row.postLabel,
+        gradeLabel: row.gradeLabel,
+        predName,
+        predAge,
+        predBirthDate,
+        predCurrentYears,
+        predTitleYears,
+        predGradeYears,
+        predReason,
+        succName: displaySuccName,
+        succAge: displaySuccAge,
+        succCurrentYears: displaySuccCurrentYears,
+        succTitleYears: displaySuccTitleYears,
+        succGradeYears: displaySuccGradeYears,
+        succPostLabel: displaySuccPostLabel,
+        succRemark
+      },
+      mainOrder: getRowMainOrder(row),
+      hasPred: Boolean(row.predecessor?.emp && currOrderMap[row.predecessor.emp.id] !== undefined),
+      origIdx
     };
   });
 
-  // 格付順（部長級→次長級→所属長級→課長級→班長級） × 今年度配置者の年齢の高い順
+  // 格付順（部長級→次長級→所属長級→課長級→班長級） × メイン画面の上からの並び順
   const desigGradeOrder = { '部長級': 10, '次長級': 9, '所属長級': 8, '課長級': 7, '班長級': 5 };
-  desigRows.sort((a, b) => {
-    const levelA = desigGradeOrder[a.gradeLabel] ?? GRADE_LEVELS[a.gradeLabel] ?? 0;
-    const levelB = desigGradeOrder[b.gradeLabel] ?? GRADE_LEVELS[b.gradeLabel] ?? 0;
+  wrappedRows.sort((a, b) => {
+    const levelA = desigGradeOrder[a.data.gradeLabel] ?? GRADE_LEVELS[a.data.gradeLabel] ?? 0;
+    const levelB = desigGradeOrder[b.data.gradeLabel] ?? GRADE_LEVELS[b.data.gradeLabel] ?? 0;
     if (levelA !== levelB) {
       return levelB - levelA;
     }
 
-    const hasAgeA = a.predAge !== '' && a.predAge != null && !isNaN(Number(a.predAge));
-    const hasAgeB = b.predAge !== '' && b.predAge != null && !isNaN(Number(b.predAge));
-    if (hasAgeA && !hasAgeB) return -1;
-    if (!hasAgeA && hasAgeB) return 1;
-    if (hasAgeA && hasAgeB) {
-      const ageDiff = Number(b.predAge) - Number(a.predAge);
-      if (ageDiff !== 0) return ageDiff;
-      if (a.predBirthDate && b.predBirthDate && a.predBirthDate !== b.predBirthDate) {
-        return a.predBirthDate < b.predBirthDate ? -1 : 1;
-      }
+    if (a.mainOrder !== b.mainOrder) {
+      return a.mainOrder - b.mainOrder;
     }
 
-    const gyA = Number(a.predGradeYears) || 0;
-    const gyB = Number(b.predGradeYears) || 0;
-    if (gyB !== gyA) return gyB - gyA;
+    if (a.hasPred !== b.hasPred) {
+      return a.hasPred ? -1 : 1;
+    }
 
-    const sAgeA = Number(a.succAge) || 0;
-    const sAgeB = Number(b.succAge) || 0;
-    return sAgeB - sAgeA;
+    return a.origIdx - b.origIdx;
   });
 
-  return desigRows;
+  return wrappedRows.map(item => item.data);
 };
