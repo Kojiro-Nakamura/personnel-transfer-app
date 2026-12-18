@@ -1,4 +1,4 @@
-import { buildDeptMap, isTempRemark } from './helpers.js';
+import { buildDeptMap, formatOfficialPostLabel, isTempRemark } from './helpers.js';
 
 export const DESIGNATED_GRADE_CATEGORIES = [
   '部長級',
@@ -123,11 +123,6 @@ const pairSlotEmployees = (currList = [], nextList = [], preferTitleMatch = fals
   return pairs;
 };
 
-const formatPostLabel = (deptName, groupName, title) => {
-  const fullDept = [deptName, groupName].filter(Boolean).join('');
-  return [fullDept, title].filter(Boolean).join('　');
-};
-
 export const generateDesignatedChangeStats = (departments = [], employees = []) => {
   const activeEmps = (employees || []).filter(e => !e.isArchived);
   const { deptMap } = buildDeptMap(departments, activeEmps);
@@ -161,8 +156,8 @@ export const generateDesignatedChangeStats = (departments = [], employees = []) 
     const currTitle = (currEmp?.currentTitle || defaultCurrPostName || '').trim();
     const nextTitle = (nextEmp?.nextTitle || defaultNextPostName || '').trim();
 
-    const currPostLabel = formatPostLabel(currDeptName, currGroupName, currTitle);
-    const nextPostLabel = formatPostLabel(nextDeptName, nextGroupName, nextTitle);
+    const currPostLabel = formatOfficialPostLabel(currDeptName, currGroupName, currTitle);
+    const nextPostLabel = formatOfficialPostLabel(nextDeptName, nextGroupName, nextTitle);
 
     if (currCat && nextCat && currCat !== nextCat) {
       // 格付変更：旧格付の「廃止」と新格付の「新設」の双方に計上

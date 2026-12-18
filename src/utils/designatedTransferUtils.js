@@ -2,6 +2,7 @@ import { GRADE_LEVELS } from '../constants/config.js';
 import {
   buildDeptMap,
   buildHonchoDeptIdSet,
+  formatOfficialPostLabel,
   getEmpCurrentYears,
   getEmpTitleYears,
   calculateGradeYears,
@@ -81,9 +82,53 @@ const isYakushokuTeinen = (emp) => {
 
 const formatPostFull = (post) => {
   if (!post || post.type === 'unassigned' || post.type === 'retired') return '';
-  const deptPart = post.fullDept || post.dept || '';
+  if (post.dept || post.group) {
+    return formatOfficialPostLabel(post.dept, post.group, post.title);
+  }
+  const deptPart = post.fullDept || '';
   const titlePart = post.title || '';
   return [deptPart, titlePart].filter(Boolean).join('　');
+};
+
+const BASE_TITLE_PREFIXES = [
+  '副場長', '場長', '副部長', '部長', '副課長', '課長補佐', '課長',
+  '副室長', '室長', '副所長', '所長', '副局長', '局長', '次長', '参事', '主幹', '専門技術員', '企画員'
+];
+
+const extractJimuToriatsukaiTarget = (title) => {
+  const s = String(title || '').trim();
+  const idx = s.indexOf('事務取扱');
+  if (idx <= 0) return '';
+  const before = s.slice(0, idx).trim();
+  const splitParts = before.split(/[（(\s　]+/).filter(Boolean);
+  let candidate = splitParts.length > 1 ? splitParts[splitParts.length - 1] : before;
+  // 括弧やスペース区切りが無い直結表記のみ本職名プレフィックスを除去（例: 副場長特用林産部長 → 特用林産部長）
+  if (splitParts.length === 1) {
+    for (const prefix of BASE_TITLE_PREFIXES) {
+      if (candidate.startsWith(prefix) && candidate.length > prefix.length) {
+        candidate = candidate.slice(prefix.length).trim();
+        break;
+      }
+    }
+  }
+  return candidate;
+};
+
+const getJimuToriatsukaiChangeRemark = (predTitle, succTitle) => {
+  const prev = extractJimuToriatsukaiTarget(predTitle);
+  const next = extractJimuToriatsukaiTarget(succTitle);
+  if (!prev && !next) return '';
+  if (prev === next) return '';
+
+  if (prev && next) {
+    const roleSuffixes = ['部長', '課長', '室長', '班長', '場長', '所長'];
+    const sharedRole = roleSuffixes.find(role => prev.endsWith(role) && next.endsWith(role)) || '';
+    return `${sharedRole}事務取扱変更（${prev}→${next}）`;
+  }
+  if (!prev && next) {
+    return `事務取扱追加（${next}）`;
+  }
+  return `事務取扱解除（${prev}）`;
 };
 
 const calculateDesignatedGradeYears = (emp, targetYear) =>
@@ -276,7 +321,8 @@ export const buildDesignatedTransferRows = ({
           successor,
           succSt,
           isRetention: false,
-          gradeChangeLabel
+          gradeChangeLabel,
+          gradeChangeFromGrade: predGrade
         });
         return;
       }
@@ -447,6 +493,9 @@ export const buildDesignatedTransferRows = ({
       } else {
         predName = parenJob;
       }
+    } else if (row.gradeChangeFromGrade) {
+      // 格付変更の新級側行：前任者氏名欄に旧格付「（〇〇級）」を表示
+      predName = `（${row.gradeChangeFromGrade}）`;
     }
 
     // 異動案（H列: 留任 / 転任 / 退職 / 廃止 / （新設））
@@ -461,8 +510,8 @@ export const buildDesignatedTransferRows = ({
     if (isRetention) {
       predReason = '留任';
     } else if (!predSt.isOwnDesig) {
-      // 純新設、または他職種からの職種変更（記載例 Row 9）
-      predReason = '（新設）';
+      // 格付変更の新級側行は「（新設）」とせず空欄（純新設・他職種からの職種変更は「（新設）」）
+      predReason = row.gradeChangeFromGrade ? '' : '（新設）';
     } else if (!succSt.isOwnDesig) {
       // 来年度に自職種の指定職後任がいない（職種変更による廃止 or ポスト廃止）
       if (succSt.isExcludedDesig) {
@@ -472,6 +521,9 @@ export const buildDesignatedTransferRows = ({
         predReason = '退職';
       } else if (isYakushokuTeinen(pred)) {
         // 吹き出し: 役職定年により副主任として勤務継続する場合は「転任」
+        predReason = '転任';
+      } else if (row.gradeChangeLabel) {
+        // 格付変更の旧級側行で前任者が退職・役職定年以外で転出する場合も「転任」
         predReason = '転任';
       } else {
         predReason = '廃止';
@@ -501,6 +553,10 @@ export const buildDesignatedTransferRows = ({
       if (a2To3Str) {
         retentionRemarks.push(a2To3Str);
       }
+      const jimuChangeStr = getJimuToriatsukaiChangeRemark(pred.currentTitle, succ.nextTitle);
+      if (jimuChangeStr) {
+        retentionRemarks.push(jimuChangeStr);
+      }
       succRemark = retentionRemarks.join('\n');
     } else if (succSt.isOwnDesig) {
       displaySuccName = succ.name || '';
@@ -526,6 +582,12 @@ export const buildDesignatedTransferRows = ({
       const a2To3Str = getAssistant2To3Remark(succ, row.successor?.fromPost, row.successor?.toPost, honchoDeptIds, deptById);
       if (a2To3Str) {
         remarkParts.push(a2To3Str);
+      }
+      if (predSt.isOwnDesig && !row.gradeChangeLabel) {
+        const jimuChangeStr = getJimuToriatsukaiChangeRemark(pred.currentTitle, succ.nextTitle);
+        if (jimuChangeStr) {
+          remarkParts.push(jimuChangeStr);
+        }
       }
       const sMid = getMidYearPromoRemark(succ);
       if (sMid) {

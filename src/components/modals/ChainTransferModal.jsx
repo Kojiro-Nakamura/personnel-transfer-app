@@ -536,6 +536,11 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
             <tbody>
               {desigRows.map((r, i) => {
                 const reasonColor = getReasonColorClass(r.predReason);
+                const isPredParenStatus = Boolean(
+                  r.predName &&
+                  r.predName.split('\n').every(line => line.startsWith('（') && line.endsWith('）'))
+                );
+                const predNameClass = isPredParenStatus ? `${COLORS.RETIRING} font-bold text-center` : '';
                 const isParenStatus = r.succName === '（廃止）' || (r.succName.startsWith('（') && r.succName.endsWith('）'));
                 const succNameClass = isParenStatus ? `${COLORS.RETIRING} font-bold text-center` : '';
                 const nextRow = desigRows[i + 1];
@@ -545,7 +550,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
                   <tr key={i} className={`${borderClass} hover:bg-gray-50 print-break-inside-avoid`}>
                     <td className="border-r-[3px] border-black p-1.5 text-center whitespace-nowrap">{r.gradeLabel}</td>
                     <td className="border-r-[3px] border-black p-1.5 break-words font-bold">{r.postLabel}</td>
-                    <td className="border-r border-black p-1.5 whitespace-pre-wrap">{r.predName}</td>
+                    <td className={`border-r border-black p-1.5 whitespace-pre-wrap ${predNameClass}`}>{r.predName}</td>
                     <td className="border-r border-black p-1.5 text-center">{r.predAge}</td>
                     <td className="border-r border-black p-1.5 text-center">{r.predCurrentYears}</td>
                     <td className="border-r border-black p-1.5 text-center">{r.predTitleYears}</td>

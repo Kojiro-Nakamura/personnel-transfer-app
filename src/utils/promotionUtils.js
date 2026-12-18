@@ -3,6 +3,7 @@ import {
   buildHonchoDeptIdSet,
   calculateAge,
   calculateGradeYears,
+  formatOfficialPostLabel,
   getEmpTitleYears,
   getGradeLevel,
   isAssistant2Grade,
@@ -43,9 +44,7 @@ const formatDeptAndTitle = (deptObj, groupId, title, isNext) => {
         : (gObj.name || '').trim();
     }
   }
-  const t = String(title || '').trim();
-  const fullDept = (gName && !t.includes(gName)) ? `${dName}${gName}` : dName;
-  return [fullDept, t].filter(Boolean).join('　');
+  return formatOfficialPostLabel(dName, gName, title);
 };
 
 const compareByGradeAndAgeDesc = (a, b) => {
