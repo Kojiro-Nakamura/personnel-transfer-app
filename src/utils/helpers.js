@@ -1066,15 +1066,14 @@ export const getPromoRemark = (currentGrade, nextGrade) => {
 };
 
 export const formatOfficialPostLabel = (deptName, groupName, title) => {
+  const normalizeMismatchedParens = (str) =>
+    str
+      .replace(/（([^（）()]*)\)/g, '（$1）')
+      .replace(/\(([^（）()]*)）/g, '($1)');
+
   const d = String(deptName || '').trim();
   const g = String(groupName || '').trim();
-  const t = String(title || '').trim();
-
-  const isParenTitleContainingGroup = (groupStr, titleStr) => {
-    const parenMatches = titleStr.match(/[（(][^）)]*[）)]?/g);
-    if (!parenMatches) return false;
-    return parenMatches.some(seg => seg.includes(groupStr));
-  };
+  const t = normalizeMismatchedParens(String(title || '').trim());
 
   let effectiveGroup = g;
   if (effectiveGroup) {
@@ -1086,15 +1085,9 @@ export const formatOfficialPostLabel = (deptName, groupName, title) => {
       effectiveGroup = '';
     } else if (d && d.endsWith(effectiveGroup)) {
       effectiveGroup = '';
-    } else if (
-      t && (
-        (/[班係]$/.test(effectiveGroup) && t.includes(effectiveGroup)) ||
-        isParenTitleContainingGroup(effectiveGroup, t)
-      )
-    ) {
-      // 職名に既に班・係名が含まれる場合（例: 緑化推進班 ＋ 課長補佐兼緑化推進班長）や
-      // 括弧内の派遣先職名等にグループ名が含まれる場合（例: 森林管理課 ＋ 主幹（森林管理課副課長…））は重複除去
-      // ※「県林業試験場特用林産部　特用林産部長」のような「〜部」組織名は維持する
+    } else if (t && t.includes(effectiveGroup)) {
+      // 職名に既にグループ名が含まれる場合（例: 緑化推進班 ＋ 課長補佐兼緑化推進班長、
+      // 森林管理課 ＋ 主幹（森林管理課副課長…）、特用林産部 ＋ 特用林産部長）は重複除去
       effectiveGroup = '';
     }
   }
@@ -1107,6 +1100,13 @@ export const formatOfficialPostLabel = (deptName, groupName, title) => {
       deptPart = `${d}　${effectiveGroup}`;
     } else {
       deptPart = `${d}${effectiveGroup}`;
+    }
+  } else if (d && t && /^(?:副?部長|総括専門員|専門技術員)(?:[（(\s　]|$)/.test(t)) {
+    // 振興局等の「〜部〜課」所属で部直属の職名の場合は末尾の「〜課」を省略
+    // 例: 伊都振興局農林水産振興部林務課 ＋ 専門技術員 → 伊都振興局農林水産振興部　専門技術員
+    const buDeptMatch = d.match(/^(.+部)[^部]+課$/);
+    if (buDeptMatch) {
+      deptPart = buDeptMatch[1];
     }
   }
 

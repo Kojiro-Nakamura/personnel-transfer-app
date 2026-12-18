@@ -1,5 +1,6 @@
 import { GRADE_LEVELS } from '../constants/config.js';
 import {
+  buildDeptMap,
   buildHonchoDeptIdSet,
   calculateAge,
   calculateGradeYears,
@@ -8,7 +9,8 @@ import {
   getGradeLevel,
   isAssistant2Grade,
   isAssistant3Grade,
-  isTempRemark
+  isTempRemark,
+  traverseOrgTree
 } from './helpers.js';
 
 export const getOfficialBaseGrade = (grade) => {
@@ -47,24 +49,23 @@ const formatDeptAndTitle = (deptObj, groupId, title, isNext) => {
   return formatOfficialPostLabel(dName, gName, title);
 };
 
-const compareByGradeAndAgeDesc = (a, b) => {
-  if (b.baseRank !== a.baseRank) return b.baseRank - a.baseRank;
-
+const compareAgeDesc = (a, b) => {
   const hasAgeA = a.age !== '' && a.age != null && !isNaN(Number(a.age));
   const hasAgeB = b.age !== '' && b.age != null && !isNaN(Number(b.age));
   if (hasAgeA && !hasAgeB) return -1;
   if (!hasAgeA && hasAgeB) return 1;
   if (hasAgeA && hasAgeB) {
-    const ageDiff = Number(b.age) - Number(a.age);
-    if (ageDiff !== 0) return ageDiff;
-    const bdA = a.emp?.birthDate || '';
-    const bdB = b.emp?.birthDate || '';
-    if (bdA && bdB && bdA !== bdB) {
-      return bdA < bdB ? -1 : 1;
-    }
+    return Number(b.age) - Number(a.age);
   }
+  return 0;
+};
 
-  if (b.nextLevel !== a.nextLevel) return b.nextLevel - a.nextLevel;
+const compareBirthDateAsc = (a, b) => {
+  const bdA = a.emp?.birthDate || '';
+  const bdB = b.emp?.birthDate || '';
+  if (bdA && bdB && bdA !== bdB) {
+    return bdA < bdB ? -1 : 1;
+  }
   return 0;
 };
 
@@ -81,6 +82,26 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
   const deptById = {};
   (departments || []).forEach(d => {
     deptById[d.id] = d;
+  });
+
+  const activeEmployees = (employees || []).filter(e => e && !e.isArchived);
+  const normalizedDepartments = (departments || []).filter(Boolean).map(d => ({
+    ...d,
+    posts: d.posts || [],
+    groups: (d.groups || []).map(g => ({
+      ...g,
+      posts: g.posts || []
+    }))
+  }));
+  const { deptMap, currMap, nextMap } = buildDeptMap(normalizedDepartments, activeEmployees);
+  const currOrderMap = {};
+  const nextOrderMap = {};
+  let orgIdx = 0;
+  traverseOrgTree(normalizedDepartments, deptMap, currMap, nextMap, 0, (dept, group, title, curr, nxt, type) => {
+    if (type === 'system') return;
+    if (curr) currOrderMap[curr.id] = orgIdx;
+    if (nxt) nextOrderMap[nxt.id] = orgIdx;
+    orgIdx++;
   });
 
   const promotionRows = [];
@@ -108,6 +129,7 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
     const oldPost = formatDeptAndTitle(cDept, emp.currentGroupId, emp.currentTitle, false);
     const newPost = formatDeptAndTitle(nDept, emp.groupId, emp.nextTitle, true);
     const age = calculateAge(emp.birthDate, targetYear) ?? '';
+    const orgOrder = currOrderMap[emp.id] ?? nextOrderMap[emp.id] ?? Number.MAX_SAFE_INTEGER;
 
     if (nextRank > currRank) {
       // 昇任（部長級・次長級・課長級・補佐級の格付が上がる場合）
@@ -115,7 +137,9 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
         emp,
         gradeLabel: nextBase,
         baseRank: nextRank,
+        currLevel: cLevel,
         nextLevel: nLevel,
+        orgOrder,
         name: emp.name || '',
         oldPost,
         newPost,
@@ -134,6 +158,7 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
         gradeLabel: nextBase,
         baseRank: nextRank,
         nextLevel: nLevel,
+        orgOrder,
         name: emp.name || '',
         age,
         oldPost,
@@ -144,18 +169,40 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
   });
 
   promotionRows.sort((a, b) => {
-    const primary = compareByGradeAndAgeDesc(a, b);
-    if (primary !== 0) return primary;
+    if (b.baseRank !== a.baseRank) return b.baseRank - a.baseRank;
+
+    const ageDiff = compareAgeDesc(a, b);
+    if (ageDiff !== 0) return ageDiff;
+
     const gyDiff = (Number(b.gradeYears) || 0) - (Number(a.gradeYears) || 0);
     if (gyDiff !== 0) return gyDiff;
+
+    if (b.currLevel !== a.currLevel) return b.currLevel - a.currLevel;
+
+    if (a.orgOrder !== b.orgOrder) return a.orgOrder - b.orgOrder;
+
+    const bdDiff = compareBirthDateAsc(a, b);
+    if (bdDiff !== 0) return bdDiff;
+
     return a.oldPost.localeCompare(b.oldPost, 'ja');
   });
 
   advancementRows.sort((a, b) => {
-    const primary = compareByGradeAndAgeDesc(a, b);
-    if (primary !== 0) return primary;
+    if (b.baseRank !== a.baseRank) return b.baseRank - a.baseRank;
+
+    if (b.nextLevel !== a.nextLevel) return b.nextLevel - a.nextLevel;
+
+    const ageDiff = compareAgeDesc(a, b);
+    if (ageDiff !== 0) return ageDiff;
+
     const tyDiff = (Number(b.titleYears) || 0) - (Number(a.titleYears) || 0);
     if (tyDiff !== 0) return tyDiff;
+
+    if (a.orgOrder !== b.orgOrder) return a.orgOrder - b.orgOrder;
+
+    const bdDiff = compareBirthDateAsc(a, b);
+    if (bdDiff !== 0) return bdDiff;
+
     return a.oldPost.localeCompare(b.oldPost, 'ja');
   });
 
