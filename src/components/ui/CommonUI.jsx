@@ -44,9 +44,18 @@ export const CommentButton = ({ targetId, theme = 'light', tooltipPos = 'right',
   );
 };
 
-export const FormInput = ({ label, value, onChange, onBlur, type = "text", disabled = false, placeholder = "", className = "", inputClassName = "" }) => (
+export const FormInput = ({ label, value, onChange, onBlur, type = "text", disabled = false, placeholder = "", className = "", inputClassName = "", compact = false }) => (
   <div className={className}>
-    <label className={cx("block text-[11px] mb-0.5", disabled ? "text-slate-400" : "text-slate-600")}>{label}</label>
+    <label
+      className={cx(
+        "block mb-0.5",
+        compact ? "text-[10px] leading-tight truncate" : "text-[11px]",
+        disabled ? "text-slate-400" : "text-slate-600"
+      )}
+      title={compact && typeof label === 'string' ? label : undefined}
+    >
+      {label}
+    </label>
     <input 
       type={type} 
       value={value !== undefined ? value : ''} 
@@ -54,7 +63,12 @@ export const FormInput = ({ label, value, onChange, onBlur, type = "text", disab
       onBlur={onBlur}
       disabled={disabled} 
       placeholder={placeholder} 
-      className={cx("w-full h-[28px] border rounded px-1.5 py-1 text-xs outline-none focus:ring-1 focus:ring-[#0F828C]", disabled ? "bg-slate-100 text-slate-500" : (inputClassName || "bg-white"), placeholder ? "placeholder:text-slate-400" : "")} 
+      className={cx(
+        "w-full border rounded px-1.5 text-xs outline-none focus:ring-1 focus:ring-[#0F828C]",
+        compact ? "h-[26px] py-0.5" : "h-[28px] py-1",
+        disabled ? "bg-slate-100 text-slate-500" : (inputClassName || "bg-white"),
+        placeholder ? "placeholder:text-slate-400" : ""
+      )} 
     />
   </div>
 );
@@ -77,14 +91,27 @@ export const FormInputWithList = ({ label, value, onChange, disabled = false, pl
   </div>
 );
 
-export const FormSelect = ({ label, value, onChange, options, disabled = false, className = "", selectClassName = "" }) => (
+export const FormSelect = ({ label, value, onChange, options, disabled = false, className = "", selectClassName = "", compact = false }) => (
   <div className={className}>
-    <label className={cx("block text-[11px] mb-0.5", disabled ? "text-slate-400" : "text-slate-600")}>{label}</label>
+    <label
+      className={cx(
+        "block mb-0.5",
+        compact ? "text-[10px] leading-tight truncate" : "text-[11px]",
+        disabled ? "text-slate-400" : "text-slate-600"
+      )}
+      title={compact && typeof label === 'string' ? label : undefined}
+    >
+      {label}
+    </label>
     <select 
       value={value !== undefined ? value : ''} 
       onChange={e => onChange(e.target.value)} 
       disabled={disabled} 
-      className={cx("w-full h-[28px] border rounded px-1.5 py-1 text-xs outline-none focus:ring-1 focus:ring-[#0F828C]", disabled ? "bg-slate-100 text-slate-500" : (selectClassName || "bg-white"))}
+      className={cx(
+        "w-full border rounded px-1.5 text-xs outline-none focus:ring-1 focus:ring-[#0F828C]",
+        compact ? "h-[26px] py-0.5" : "h-[28px] py-1",
+        disabled ? "bg-slate-100 text-slate-500" : (selectClassName || "bg-white")
+      )}
     >
       {options.map(o => <option key={o} value={o}>{o}</option>)}
     </select>

@@ -17,26 +17,79 @@ export const RemarkInput = ({
   className = "",
   inputClassName = "",
   candidates = REMARK_CANDIDATES,
-  menuTitle = "備考の候補"
+  menuTitle = "備考の候補",
+  compact = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState(null);
   const containerRef = useRef(null);
+  const inputWrapperRef = useRef(null);
+  const menuRef = useRef(null);
   const inputRef = useRef(null);
 
-  // 外側クリックでドロップダウンを閉じる
+  const updateMenuPos = useCallback(() => {
+    const anchor = inputWrapperRef.current || containerRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const menuWidth = Math.min(Math.max(rect.width, 160), Math.max(140, vw - 16));
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, vw - menuWidth - 8));
+    const spaceBelow = vh - rect.bottom;
+    const openUpward = spaceBelow < 230 && rect.top > spaceBelow;
+    const top = openUpward ? Math.max(8, rect.top - 4) : Math.min(vh - 8, rect.bottom + 4);
+    setMenuPos({
+      left,
+      top,
+      menuWidth,
+      openUpward
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setMenuPos(null);
+      return;
+    }
+    updateMenuPos();
+  }, [isOpen, updateMenuPos]);
+
   useEffect(() => {
+    if (disabled && isOpen) {
+      setIsOpen(false);
+    }
+  }, [disabled, isOpen]);
+
+  // 外側クリック・リサイズ・スクロール・Escapeでドロップダウンを制御
+  useEffect(() => {
+    if (!isOpen) return;
     const handleOutsideClick = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      const inContainer = containerRef.current && containerRef.current.contains(e.target);
+      const inMenu = menuRef.current && menuRef.current.contains(e.target);
+      if (!inContainer && !inMenu) {
         setIsOpen(false);
       }
     };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleOutsideClick);
-    }
+    const handleReposition = () => updateMenuPos();
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideClick);
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [isOpen]);
+  }, [isOpen, updateMenuPos]);
 
   const handleSelect = (candidate) => {
     onChange(candidate);
@@ -59,11 +112,18 @@ export const RemarkInput = ({
 
   return (
     <div className={cx("relative", className)} ref={containerRef}>
-      <label className={cx("block text-[11px] mb-0.5", disabled ? "text-slate-400" : "text-slate-600 font-medium")}>
+      <label
+        className={cx(
+          "block mb-0.5",
+          compact ? "text-[10px] leading-tight truncate" : "text-[11px]",
+          disabled ? "text-slate-400" : "text-slate-600 font-medium"
+        )}
+        title={compact && typeof label === 'string' ? label : undefined}
+      >
         {label}
       </label>
 
-      <div className="relative flex items-center">
+      <div className="relative flex items-center" ref={inputWrapperRef}>
         <input
           ref={inputRef}
           type="text"
@@ -72,7 +132,8 @@ export const RemarkInput = ({
           disabled={disabled}
           placeholder={placeholder}
           className={cx(
-            "w-full h-[28px] border rounded px-1.5 pr-6 py-1 text-xs outline-none focus:ring-1 focus:ring-[#0F828C]",
+            "w-full border rounded px-1.5 pr-6 text-xs outline-none focus:ring-1 focus:ring-[#0F828C]",
+            compact ? "h-[26px] py-0.5" : "h-[28px] py-1",
             disabled ? "bg-slate-100 text-slate-500" : (inputClassName || "bg-white"),
             placeholder ? "placeholder:text-slate-400" : ""
           )}
@@ -91,8 +152,18 @@ export const RemarkInput = ({
       </div>
 
       {/* ドロップダウンメニュー */}
-      {isOpen && (
-        <div className="absolute top-full left-0 right-0 min-w-[140px] mt-1 bg-white border border-slate-300 rounded-lg shadow-xl z-50 py-1 max-h-56 overflow-y-auto text-xs animate-in fade-in zoom-in-95 duration-100">
+      {isOpen && menuPos && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={menuRef}
+          style={{
+            position: 'fixed',
+            left: `${menuPos.left}px`,
+            top: `${menuPos.top}px`,
+            width: `${menuPos.menuWidth}px`,
+            transform: menuPos.openUpward ? 'translateY(-100%)' : 'none'
+          }}
+          className="bg-white border border-slate-300 rounded-lg shadow-xl z-[250] py-1 max-h-56 overflow-y-auto text-xs animate-in fade-in zoom-in-95 duration-100"
+        >
           <div className="px-2 py-1 text-[10px] text-slate-400 font-bold border-b border-slate-100 flex justify-between items-center">
             <span>{menuTitle}</span>
             {value && (
@@ -123,7 +194,8 @@ export const RemarkInput = ({
               </button>
             );
           })}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

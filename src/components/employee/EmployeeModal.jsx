@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AlertCircle, Trash2, X, ChevronRight, Wand2 } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext.jsx';
 import { ErrorBoundary } from '../ErrorBoundary';
@@ -46,17 +46,17 @@ const DateInput = ({ label, value, onChange, bgClass, borderClass, birthDate }) 
   
   return (
     <div className="flex flex-col w-full">
-      <span className="text-[11px] font-bold text-slate-600 mb-1">{label}</span>
-      <div className={cx("flex flex-col justify-center h-[34px] w-full px-1.5 py-0.5 rounded shadow-inner focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 cursor-text overflow-hidden", activeBorder, bgClass || "bg-white")}>
+      <span className="text-[10px] leading-tight font-bold text-slate-600 mb-0.5 truncate" title={label}>{label}</span>
+      <div className={cx("flex flex-col justify-center h-[32px] w-full px-1.5 py-0.5 rounded shadow-inner focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500 cursor-text overflow-hidden", activeBorder, bgClass || "bg-white")}>
         <input 
           type="text" 
           placeholder="YYYY-MM-DD"
           value={value || ''} 
           onChange={handleDateChange} 
           onBlur={handleBlur}
-          className={`w-full outline-none bg-transparent placeholder-slate-300 text-[12px] font-bold tracking-tight ${value && String(value).length >= 10 && !String(value).endsWith('-04-01') ? 'text-rose-600 text-outline-white' : 'text-slate-900'}`} 
+          className={`w-full outline-none bg-transparent placeholder-slate-300 text-[11px] leading-tight font-bold tracking-tight ${value && String(value).length >= 10 && !String(value).endsWith('-04-01') ? 'text-rose-600 text-outline-white' : 'text-slate-900'}`} 
         />
-        <div className="flex items-center justify-between mt-[-2px] min-h-[14px]">
+        <div className="flex items-center justify-between mt-[-1px] min-h-[12px]">
           {value ? (
             (() => {
               const isNonAprilFirst = value && String(value).length >= 10 && !String(value).endsWith('-04-01');
@@ -75,7 +75,7 @@ const DateInput = ({ label, value, onChange, bgClass, borderClass, birthDate }) 
               );
             })()
           ) : (
-            <span className="text-[9px] min-h-[14px]"></span>
+            <span className="text-[9px] min-h-[12px]"></span>
           )}
         </div>
       </div>
@@ -90,6 +90,12 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
   const [editCurrent, setEditCurrent] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const bodyRef = useRef(null);
+  const [bodyWidth, setBodyWidth] = useState(() => (
+    typeof window !== 'undefined'
+      ? Math.max(320, Math.min(window.innerWidth * 0.97, 1760) - 36)
+      : 1400
+  ));
   
   const getEraStr = (dateStr) => {
     if (!dateStr) return '';
@@ -228,8 +234,36 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, confirmDeleteOpen, confirmSaveOpen, fd, baseSnapshot, applyDateParsing, normalizeData, save]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const el = bodyRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const nextWidth = Math.round(el.clientWidth);
+      if (nextWidth > 0) {
+        setBodyWidth(prev => (prev === nextWidth ? prev : nextWidth));
+      }
+    };
+
+    updateWidth();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+
+    const observer = new ResizeObserver(() => {
+      updateWidth();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isOpen]);
   
   if (!isOpen) return null;
+
+  const isSingleRowPromo = bodyWidth >= 1160;
+  const historyCols = bodyWidth >= 1420 ? 10 : bodyWidth >= 1240 ? 9 : bodyWidth >= 1060 ? 8 : bodyWidth >= 880 ? 7 : bodyWidth >= 720 ? 6 : 5;
 
   const handleAutoFix = () => {
     const ps = (s) => (s || '').split(',').reduce((a, x) => a.concat(x.split('、')), []).map(x => x.trim()).filter(Boolean); 
@@ -281,6 +315,7 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
       break;
     }
   }
+  const showFinalArrow = lastFilledIdx === pKeys.length - 1;
 
   const ArrowDiff = ({ currentKey }) => {
     let currentIdx = pKeys.indexOf(currentKey);
@@ -292,8 +327,8 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
       const currentY = pKeys[currentIdx] === 'hire' ? fd.hireDate : fd[pKeys[currentIdx]];
       if (!currentY) {
         return (
-          <div className="flex flex-col items-center justify-end h-full pb-1">
-            <ChevronRight className="w-4 h-4 text-slate-300 mb-1" />
+          <div className="flex flex-col items-center justify-end h-full pb-0.5">
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300 mb-0.5" />
           </div>
         );
       }
@@ -310,9 +345,9 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
       }
 
       return (
-        <div className="flex flex-col items-center justify-end h-full pb-1">
-          <span className={cx("text-[10px] font-bold text-emerald-600 px-1 rounded mb-0.5 whitespace-nowrap", currentKey === activePromoKey && promoBg ? promoBg : "bg-emerald-50")}>{diffStr ? formatServiceYearsText(diffStr) : '1年目'}</span>
-          <ChevronRight className="w-4 h-4 text-emerald-500" />
+        <div className="flex flex-col items-center justify-end h-full pb-0.5">
+          <span className={cx("text-[10px] leading-tight font-bold text-emerald-600 px-1 rounded mb-0.5 whitespace-nowrap", currentKey === activePromoKey && promoBg ? promoBg : "bg-emerald-50")}>{diffStr ? formatServiceYearsText(diffStr) : '1年目'}</span>
+          <ChevronRight className="w-3.5 h-3.5 text-emerald-500" />
         </div>
       );
     } else if (currentIdx === lastFilledIdx + 1) {
@@ -323,133 +358,175 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
       }
 
       return (
-        <div className="flex flex-col items-center justify-end h-full pb-1">
-          <span className="text-[9px] font-bold text-blue-600 leading-tight whitespace-nowrap">来年度</span>
-          <span className={cx("text-[10px] font-bold text-blue-700 px-1 rounded border border-blue-200 mb-0.5 whitespace-nowrap", currentKey === activePromoKey && promoBg ? promoBg : "bg-blue-100")}>{diffStr ? formatServiceYearsText(diffStr) : '1年目'}</span>
-          <ChevronRight className="w-4 h-4 text-blue-500" />
+        <div className="flex flex-col items-center justify-end h-full pb-0.5">
+          <span className="text-[9px] leading-none font-bold text-blue-600 whitespace-nowrap">来年度</span>
+          <span className={cx("text-[10px] leading-tight font-bold text-blue-700 px-1 rounded border border-blue-200 mb-0.5 whitespace-nowrap", currentKey === activePromoKey && promoBg ? promoBg : "bg-blue-100")}>{diffStr ? formatServiceYearsText(diffStr) : '1年目'}</span>
+          <ChevronRight className="w-3.5 h-3.5 text-blue-500" />
         </div>
       );
     } else {
       if (currentKey === 'finalArrow') {
-        return <div className="flex flex-col items-center justify-end h-full pb-1"></div>;
+        return <div className="flex flex-col items-center justify-end h-full pb-0.5"></div>;
       }
       return (
-        <div className="flex flex-col items-center justify-end h-full pb-1">
-          <ChevronRight className="w-4 h-4 text-slate-300 mb-1" />
+        <div className="flex flex-col items-center justify-end h-full pb-0.5">
+          <ChevronRight className="w-3.5 h-3.5 text-slate-300 mb-0.5" />
         </div>
       );
     }
   };
 
+  const hireCard = (
+    <div className="flex flex-col w-full shrink-0">
+      <span className="text-[10px] leading-tight font-bold text-slate-600 mb-0.5 truncate" title="採用">採用</span>
+      <div className="px-1 py-0.5 bg-slate-200 text-slate-900 rounded text-[11px] leading-tight font-bold shadow-inner border border-slate-300 h-[32px] flex flex-col justify-center tracking-tighter overflow-hidden">
+        {fd.hireDate ? (() => {
+          const hYear = parseInt(String(fd.hireDate).substring(0, 4));
+          const isNonAprilFirst = String(fd.hireDate).length >= 10 && !String(fd.hireDate).endsWith('-04-01');
+          const textClass = isNonAprilFirst ? 'text-rose-600 text-outline-white' : '';
+          const displayStr = String(fd.hireDate);
+          const hAge = (fd.birthDate && !isNaN(hYear)) ? calculateAge(fd.birthDate, hYear) : null;
+          return (
+            <div className={`flex flex-col items-center justify-center w-full ${textClass}`}>
+              <div className="flex items-baseline justify-center w-full truncate">
+                <span>{displayStr}</span>
+              </div>
+              <div className="flex items-baseline justify-center mt-[-1px] w-full truncate">
+                <span className={`text-[9px] font-bold ${isNonAprilFirst ? 'text-rose-600 text-outline-white' : 'text-slate-500'}`}>({getEraSuffix(hYear)})</span>
+                {hAge !== null && !isNaN(hAge) && (
+                  <span className={`ml-1 text-[9px] font-bold ${isNonAprilFirst ? 'text-rose-600 text-outline-white' : 'text-slate-500'}`}>{hAge}歳</span>
+                )}
+              </div>
+            </div>
+          );
+        })() : '----'}
+      </div>
+    </div>
+  );
+
+  const chiefCard = <DateInput birthDate={fd.birthDate} label="係長級(主査)" value={fd.promoYearChief} onChange={v => setFd({...fd, promoYearChief: v})} bgClass={activePromoKey === "promoYearChief" ? promoBg : ""} borderClass={getPromotedBorderClass("係長級(主査)")} />;
+  const assistant1Card = <DateInput birthDate={fd.birthDate} label="補佐級I(主任)" value={fd.promoYearAssistant1} onChange={v => setFd({...fd, promoYearAssistant1: v})} bgClass={activePromoKey === "promoYearAssistant1" ? promoBg : ""} borderClass={getPromotedBorderClass("補佐級I(主任)")} />;
+  const assistant2Card = <DateInput birthDate={fd.birthDate} label="補佐級II(班長)" value={fd.promoYearAssistant2} onChange={v => setFd({...fd, promoYearAssistant2: v})} bgClass={activePromoKey === "promoYearAssistant2" ? promoBg : ""} borderClass={getPromotedBorderClass("補佐級II(班長)")} />;
+  const assistant3Card = <DateInput birthDate={fd.birthDate} label="補佐級III" value={fd.promoYearAssistant3} onChange={v => setFd({...fd, promoYearAssistant3: v})} bgClass={activePromoKey === "promoYearAssistant3" ? promoBg : ""} borderClass={getPromotedBorderClass("補佐級III(補佐兼班長)")} />;
+  const secHeadCard = <DateInput birthDate={fd.birthDate} label="課長級" value={fd.promoYearSecHead} onChange={v => setFd({...fd, promoYearSecHead: v})} bgClass={activePromoKey === "promoYearSecHead" ? promoBg : ""} borderClass={getPromotedBorderClass("課長級")} />;
+  const divHeadCard = <DateInput birthDate={fd.birthDate} label="所属長級" value={fd.promoYearDivHead} onChange={v => setFd({...fd, promoYearDivHead: v})} bgClass={activePromoKey === "promoYearDivHead" ? promoBg : ""} borderClass={getPromotedBorderClass("所属長級")} />;
+  const deputyHeadCard = <DateInput birthDate={fd.birthDate} label="次長級" value={fd.promoYearDeputyHead} onChange={v => setFd({...fd, promoYearDeputyHead: v})} bgClass={activePromoKey === "promoYearDeputyHead" ? promoBg : ""} borderClass={getPromotedBorderClass("次長級")} />;
+  const deptHeadCard = <DateInput birthDate={fd.birthDate} label="部長級" value={fd.promoYearDeptHead} onChange={v => setFd({...fd, promoYearDeptHead: v})} bgClass={activePromoKey === "promoYearDeptHead" ? promoBg : ""} borderClass={getPromotedBorderClass("部長級")} />;
+
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center z-[200] p-4 animate-in">
-      <div className="bg-white rounded-lg p-5 max-w-4xl w-full shadow-xl border-t-4 border-[#065084] max-h-[90vh] flex flex-col animate-in zoom-in-95">
+    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center z-[200] p-2 sm:p-3 animate-in">
+      <div className="bg-white rounded-lg px-4 py-2.5 w-[min(97vw,1760px)] shadow-xl border-t-4 border-[#065084] max-h-[96vh] flex flex-col animate-in zoom-in-95">
         <ErrorBoundary>
-          <div className="flex justify-between items-center mb-4 border-b pb-2">
-          <div>
-            <h3 className="text-xl font-bold text-[#065084]">職員情報編集</h3>
-            <p className="text-sm text-slate-500 mt-1">
+          <div className="flex justify-between items-center gap-3 mb-1.5 border-b pb-1.5 shrink-0">
+          <div className="flex items-baseline gap-2.5 min-w-0">
+            <h3 className="text-base font-bold text-[#065084] shrink-0">職員情報編集</h3>
+            <p className="text-xs text-slate-500 truncate hidden sm:block">
               基本情報やスキル、異動案（現行・新）を編集します。
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleAutoFix}
-              className="bg-blue-100 hover:bg-blue-200 text-blue-700 text-sm font-bold py-2 px-4 rounded shadow-sm flex items-center gap-1.5 transition-colors"
+              className="bg-blue-100 hover:bg-blue-200 text-blue-700 text-xs font-bold py-1 px-3 rounded shadow-sm flex items-center gap-1 transition-colors"
               title="来年度の級と「昇進年数と経過年数」「履歴」があっていない場合、および配置が変わっていない場合の経過年数の間違いを自動修正します"
             >
-              <Wand2 className="w-4 h-4" />
+              <Wand2 className="w-3.5 h-3.5" />
               自動修正
             </button>
             <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1">
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
         
-        <div className="space-y-2 overflow-y-auto flex-1 pr-2 pb-1">
+        <div ref={bodyRef} className="space-y-1.5 overflow-y-auto flex-1 min-h-0 pr-0.5 pb-0.5">
           <div className="flex flex-col gap-1 w-full">
-            <div className="flex gap-1 w-full">
-              <FormInput label="職員番号" value={fd.employeeNumber} onChange={v => setFd({...fd, employeeNumber: v})} className="w-[75px] shrink-0" />
-              <FormInput label="氏名" value={fd.name} onChange={v => setFd({...fd, name: v})} className="w-[100px] flex-1 min-w-0" />
-              <FormInput label="フリガナ" value={fd.furigana} onChange={v => setFd({...fd, furigana: v})} className="w-[100px] flex-1 min-w-0" />
-              <FormSelect label="性別" options={['', '男', '女']} value={fd.gender || ''} onChange={v => setFd({...fd, gender: v})} className="w-[50px] shrink-0" />
-              <FormInput label={`生年月日${getEraStr(fd.birthDate)}${fd.birthDate ? ` (R${targetYear - 2018 - 1}年齢:${calculateAge(fd.birthDate, targetYear - 1)}歳)` : ''}`} type="text" placeholder="YYYY-MM-DD" value={fd.birthDate} onChange={v => setFd({...fd, birthDate: v})} onBlur={e => { const p = parsePromoDate(e.target.value); if(p) setFd({...fd, birthDate: p}); }} className="w-[200px] shrink-0" />
-              <FormInput label="学歴" value={fd.education} onChange={v => setFd({...fd, education: v})} className="w-[80px] shrink-0" />
+            <div className="flex flex-wrap xl:flex-nowrap gap-1.5 w-full">
+              <FormInput compact label="職員番号" value={fd.employeeNumber} onChange={v => setFd({...fd, employeeNumber: v})} className="w-[72px] shrink-0" />
+              <FormInput compact label="氏名" value={fd.name} onChange={v => setFd({...fd, name: v})} className="w-[130px] xl:w-[155px] shrink-0" />
+              <FormInput compact label="フリガナ" value={fd.furigana} onChange={v => setFd({...fd, furigana: v})} className="w-[140px] xl:w-[175px] shrink-0" />
+              <FormSelect compact label="性別" options={['', '男', '女']} value={fd.gender || ''} onChange={v => setFd({...fd, gender: v})} className="w-[52px] shrink-0" />
+              <FormInput compact label={`生年月日${getEraStr(fd.birthDate)}${fd.birthDate ? ` (R${targetYear - 2018 - 1}年齢:${calculateAge(fd.birthDate, targetYear - 1)}歳)` : ''}`} type="text" placeholder="YYYY-MM-DD" value={fd.birthDate} onChange={v => setFd({...fd, birthDate: v})} onBlur={e => { const p = parsePromoDate(e.target.value); if(p) setFd({...fd, birthDate: p}); }} className="w-[195px] shrink-0" />
+              <FormInput compact label="学歴" value={fd.education} onChange={v => setFd({...fd, education: v})} className="w-[100px] xl:w-[115px] shrink-0" />
+              <FormInput compact label={`採用年月${getEraStr(fd.hireDate)}`} type="text" placeholder="YYYY-MM-DD" value={fd.hireDate} onChange={v => setFd({...fd, hireDate: v})} onBlur={e => { const p = parsePromoDate(e.target.value); if(p) setFd({...fd, hireDate: p}); }} className="w-[132px] shrink-0" />
+              <FormInput compact label="特記事項" value={fd.note || ""} onChange={v => setFd({...fd, note: v})} className="flex-1 min-w-[200px]" />
             </div>
-            <div className="flex gap-1 w-full">
-              <FormInput label={`採用年月${getEraStr(fd.hireDate)}`} type="text" placeholder="YYYY-MM-DD" value={fd.hireDate} onChange={v => setFd({...fd, hireDate: v})} onBlur={e => { const p = parsePromoDate(e.target.value); if(p) setFd({...fd, hireDate: p}); }} className="w-[130px] shrink-0" />
-              <FormInput label="特記事項" value={fd.note || ""} onChange={v => setFd({...fd, note: v})} className="flex-1 min-w-0" />
-            </div>
-            <div className="flex gap-1 w-full">
-              <FormInput label="配属希望" value={fd.desiredAssignment || ""} onChange={v => setFd({...fd, desiredAssignment: v})} className="flex-1 min-w-0" />
-            </div>
-            <div className="flex gap-1 w-full">
-              <FormInput label="特殊事情" value={fd.specialCircumstances || ""} onChange={v => setFd({...fd, specialCircumstances: v})} className="flex-1 min-w-0" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 w-full">
+              <FormInput compact label="配属希望" value={fd.desiredAssignment || ""} onChange={v => setFd({...fd, desiredAssignment: v})} className="min-w-0" />
+              <FormInput compact label="特殊事情" value={fd.specialCircumstances || ""} onChange={v => setFd({...fd, specialCircumstances: v})} className="min-w-0" />
             </div>
           </div>
           
-          <div className="grid grid-cols-2 gap-2 my-1.5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
             <EmployeeFormSection title={`今年度（現行）${getEraFormattedYear(targetYear - 1)}${fd.birthDate && calculateAge(fd.birthDate, targetYear - 1) !== null && !isNaN(calculateAge(fd.birthDate, targetYear - 1)) ? ` ${calculateAge(fd.birthDate, targetYear - 1)}歳` : ''}`} isCurrent={true} disabled={!editCurrent} fd={fd} setFd={setFd} departments={departments} editCurrent={editCurrent} setEditCurrent={setEditCurrent} />
             <EmployeeFormSection title={`来年度（新組織）${getEraFormattedYear(targetYear)}${fd.birthDate && calculateAge(fd.birthDate, targetYear) !== null && !isNaN(calculateAge(fd.birthDate, targetYear)) ? ` ${calculateAge(fd.birthDate, targetYear)}歳` : ''}`} isCurrent={false} disabled={false} fd={fd} setFd={setFd} departments={departments} />
           </div>
 
-          <div className="border border-slate-300 rounded p-2.5 mb-3 bg-slate-50/50">
-            <h4 className="font-bold text-sm text-slate-900 mb-2 flex items-center gap-2">
+          <div className="border border-slate-300 rounded px-2 py-1.5 bg-slate-50/50">
+            <h4 className="font-bold text-xs text-slate-900 mb-1 flex items-center gap-2">
               昇進年度と経過年数
             </h4>
-            <div className="grid grid-cols-[110px_1fr_110px_1fr_110px_1fr_110px_1fr_110px_1fr] gap-y-3 items-end justify-items-center">
-              <div className="flex flex-col w-full shrink-0">
-                <span className="text-[11px] font-bold text-slate-600 mb-1">採用</span>
-                <div className="px-1 py-1 bg-slate-200 text-slate-900 rounded text-xs font-bold shadow-inner border border-slate-300 h-[34px] flex flex-col justify-center leading-tight tracking-tighter overflow-hidden">
-                  {fd.hireDate ? (() => {
-                    const hYear = parseInt(String(fd.hireDate).substring(0, 4));
-                    const isNonAprilFirst = String(fd.hireDate).length >= 10 && !String(fd.hireDate).endsWith('-04-01');
-                    const textClass = isNonAprilFirst ? 'text-rose-600 text-outline-white' : '';
-                    const displayStr = String(fd.hireDate);
-                    const hAge = (fd.birthDate && !isNaN(hYear)) ? calculateAge(fd.birthDate, hYear) : null;
-                    return (
-                      <div className={`flex flex-col items-center justify-center w-full ${textClass}`}>
-                        <div className="flex items-baseline justify-center w-full truncate">
-                          <span>{displayStr}</span>
-                        </div>
-                        <div className="flex items-baseline justify-center mt-[-1px] w-full truncate">
-                          <span className={`text-[10px] font-bold ${isNonAprilFirst ? 'text-rose-600 text-outline-white' : 'text-slate-500'}`}>({getEraSuffix(hYear)})</span>
-                          {hAge !== null && !isNaN(hAge) && (
-                            <span className={`ml-1 text-[10px] font-bold ${isNonAprilFirst ? 'text-rose-600 text-outline-white' : 'text-slate-500'}`}>{hAge}歳</span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })() : '----'}
-                </div>
+            {isSingleRowPromo ? (
+              <div
+                className="grid gap-y-1.5 items-end justify-items-center"
+                style={{
+                  gridTemplateColumns: showFinalArrow
+                    ? 'repeat(9, minmax(88px, 2.2fr) minmax(40px, 1fr))'
+                    : 'minmax(88px, 2.2fr) repeat(8, minmax(40px, 1fr) minmax(88px, 2.2fr))'
+                }}
+              >
+                {hireCard}
+                <ArrowDiff currentKey="promoYearChief" />
+                {chiefCard}
+                <ArrowDiff currentKey="promoYearAssistant1" />
+                {assistant1Card}
+                <ArrowDiff currentKey="promoYearAssistant2" />
+                {assistant2Card}
+                <ArrowDiff currentKey="promoYearAssistant3" />
+                {assistant3Card}
+                <ArrowDiff currentKey="promoYearSecHead" />
+                {secHeadCard}
+                <ArrowDiff currentKey="promoYearDivHead" />
+                {divHeadCard}
+                <ArrowDiff currentKey="promoYearDeputyHead" />
+                {deputyHeadCard}
+                <ArrowDiff currentKey="promoYearDeptHead" />
+                {deptHeadCard}
+                {showFinalArrow && <ArrowDiff currentKey="finalArrow" />}
               </div>
-              <ArrowDiff currentKey="promoYearChief" />
-              <DateInput birthDate={fd.birthDate} label="係長級(主査)" value={fd.promoYearChief} onChange={v => setFd({...fd, promoYearChief: v})} bgClass={activePromoKey === "promoYearChief" ? promoBg : ""} borderClass={getPromotedBorderClass("係長級(主査)")} />
-              <ArrowDiff currentKey="promoYearAssistant1" />
-              <DateInput birthDate={fd.birthDate} label="補佐級I(主任)" value={fd.promoYearAssistant1} onChange={v => setFd({...fd, promoYearAssistant1: v})} bgClass={activePromoKey === "promoYearAssistant1" ? promoBg : ""} borderClass={getPromotedBorderClass("補佐級I(主任)")} />
-              <ArrowDiff currentKey="promoYearAssistant2" />
-              <DateInput birthDate={fd.birthDate} label="補佐級II(班長)" value={fd.promoYearAssistant2} onChange={v => setFd({...fd, promoYearAssistant2: v})} bgClass={activePromoKey === "promoYearAssistant2" ? promoBg : ""} borderClass={getPromotedBorderClass("補佐級II(班長)")} />
-              <ArrowDiff currentKey="promoYearAssistant3" />
-              <DateInput birthDate={fd.birthDate} label="補佐級III" value={fd.promoYearAssistant3} onChange={v => setFd({...fd, promoYearAssistant3: v})} bgClass={activePromoKey === "promoYearAssistant3" ? promoBg : ""} borderClass={getPromotedBorderClass("補佐級III(補佐兼班長)")} />
-              <div className="w-full opacity-0 pointer-events-none"></div>
+            ) : (
+              <div className="grid grid-cols-[110px_1fr_110px_1fr_110px_1fr_110px_1fr_110px_1fr] gap-y-2 items-end justify-items-center">
+                {hireCard}
+                <ArrowDiff currentKey="promoYearChief" />
+                {chiefCard}
+                <ArrowDiff currentKey="promoYearAssistant1" />
+                {assistant1Card}
+                <ArrowDiff currentKey="promoYearAssistant2" />
+                {assistant2Card}
+                <ArrowDiff currentKey="promoYearAssistant3" />
+                {assistant3Card}
+                <div className="w-full opacity-0 pointer-events-none"></div>
 
-              <div className="w-full opacity-0 pointer-events-none"></div>
-              <ArrowDiff currentKey="promoYearSecHead" />
-              <DateInput birthDate={fd.birthDate} label="課長級" value={fd.promoYearSecHead} onChange={v => setFd({...fd, promoYearSecHead: v})} bgClass={activePromoKey === "promoYearSecHead" ? promoBg : ""} borderClass={getPromotedBorderClass("課長級")} />
-              <ArrowDiff currentKey="promoYearDivHead" />
-              <DateInput birthDate={fd.birthDate} label="所属長級" value={fd.promoYearDivHead} onChange={v => setFd({...fd, promoYearDivHead: v})} bgClass={activePromoKey === "promoYearDivHead" ? promoBg : ""} borderClass={getPromotedBorderClass("所属長級")} />
-              <ArrowDiff currentKey="promoYearDeputyHead" />
-              <DateInput birthDate={fd.birthDate} label="次長級" value={fd.promoYearDeputyHead} onChange={v => setFd({...fd, promoYearDeputyHead: v})} bgClass={activePromoKey === "promoYearDeputyHead" ? promoBg : ""} borderClass={getPromotedBorderClass("次長級")} />
-              <ArrowDiff currentKey="promoYearDeptHead" />
-              <DateInput birthDate={fd.birthDate} label="部長級" value={fd.promoYearDeptHead} onChange={v => setFd({...fd, promoYearDeptHead: v})} bgClass={activePromoKey === "promoYearDeptHead" ? promoBg : ""} borderClass={getPromotedBorderClass("部長級")} />
-              <ArrowDiff currentKey="finalArrow" />
-            </div>
+                <div className="w-full opacity-0 pointer-events-none"></div>
+                <ArrowDiff currentKey="promoYearSecHead" />
+                {secHeadCard}
+                <ArrowDiff currentKey="promoYearDivHead" />
+                {divHeadCard}
+                <ArrowDiff currentKey="promoYearDeputyHead" />
+                {deputyHeadCard}
+                <ArrowDiff currentKey="promoYearDeptHead" />
+                {deptHeadCard}
+                <ArrowDiff currentKey="finalArrow" />
+              </div>
+            )}
           </div>
 
-          <div className="border border-slate-300 rounded p-1.5 mt-1.5 bg-slate-50/50">
-            <h4 className="font-bold text-sm text-slate-900 mb-2">履歴</h4>
-            <div className="grid grid-cols-5 gap-y-1 gap-x-3 pl-3 pr-1">
+          <div className="border border-slate-300 rounded px-2 py-1.5 bg-slate-50/50">
+            <h4 className="font-bold text-xs text-slate-900 mb-1">履歴</h4>
+            <div
+              className="grid gap-y-1 gap-x-3 pl-3.5 pr-0.5"
+              style={{ gridTemplateColumns: `repeat(${historyCols}, minmax(0, 1fr))` }}
+            >
               {(() => {
                 const baseHistory = [...(fd.history || [])].filter(h => h.department && h.department.trim() !== '').sort((a, b) => a.year - b.year);
                 const nextDeptStr = getPlacementName(fd.departmentId, fd.postId, fd.groupId, fd.groupPostId, departments);
@@ -490,9 +567,9 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
                   }
 
                   const histAge = (fd.birthDate && !isNaN(h.year)) ? calculateAge(fd.birthDate, h.year) : null;
-                  const isLastInRow = (i + 1) % 5 === 0;
+                  const isLastInRow = (i + 1) % historyCols === 0;
                   const isLast = i === arr.length - 1;
-                  const isRowStart = i % 5 === 0 && i !== 0;
+                  const isRowStart = i % historyCols === 0 && i !== 0;
                   const promoGradeForYear = promoYearMap[h.year];
                   
                   let cellBg = "bg-white";
@@ -507,35 +584,35 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
                   const histBorderClass = promoGradeForYear ? `border-2 ${getPromotedBorderClass(promoGradeForYear)}` : "border border-slate-300";
                   
                   return (
-                    <div key={i} className={cx("relative flex flex-col px-2 py-1 rounded shadow-sm w-full min-w-0", histBorderClass, cellBg)} title={h.department || '-'}>
+                    <div key={i} className={cx("relative flex flex-col px-1.5 py-0.5 rounded shadow-sm w-full min-w-0", histBorderClass, cellBg)} title={h.department || '-'}>
                       {isRowStart && (
-                        <ChevronRight className="absolute -left-[16px] top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <ChevronRight className="absolute -left-[14px] top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                       )}
-                      <span className="text-[10px] text-slate-500 font-bold border-b w-full pb-0.5 mb-0.5 whitespace-nowrap text-center">
+                      <span className="text-[10px] leading-tight text-slate-500 font-bold border-b w-full pb-[1px] mb-[1px] whitespace-nowrap text-center truncate">
                         {h.year} ({getEraSuffix(h.year)})
                         {histAge !== null && !isNaN(histAge) && <span className="ml-0.5 text-[9px]">{histAge}歳</span>}
                         {h.isNext && <span className="ml-1 text-[9px] text-[#02213d] font-bold">(予定)</span>}
                       </span>
-                      <span className={cx("text-[11px] text-left truncate w-full", isChange ? "font-bold italic text-slate-900" : "font-normal text-slate-900")}>
+                      <span className={cx("text-[11px] leading-tight text-left truncate w-full", isChange ? "font-bold italic text-slate-900" : "font-normal text-slate-900")}>
                         {h.department || '-'}
                       </span>
                       {!isLast && !isLastInRow && (
-                        <ChevronRight className="absolute -right-[18px] top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <ChevronRight className="absolute -right-[13px] top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                       )}
                     </div>
                   );
-                }) : <span className="text-sm text-slate-500">履歴情報はありません</span>;
+                }) : <span className="col-span-full text-xs text-slate-500">履歴情報はありません</span>;
               })()}
             </div>
           </div>
         </div>
-        <div className="mt-3 pt-3 border-t flex justify-between items-center">
+        <div className="mt-2 pt-2 border-t flex justify-between items-center shrink-0">
           <div>
             {initialData && onDelete && (
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOpen(true)}
-                className="px-4 py-2 border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded font-bold text-sm flex items-center gap-1.5 transition-colors"
+                className="px-3.5 py-1.5 border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded font-bold text-xs flex items-center gap-1.5 transition-colors"
                 title="この職員を削除する"
               >
                 <Trash2 className="w-4 h-4" />
@@ -544,8 +621,8 @@ export const EmployeeModal = ({ isOpen, onClose, onSave, onDelete, initialData, 
             )}
           </div>
           <div className="flex gap-3">
-            <button type="button" onClick={onClose} className="px-5 py-2 border rounded hover:bg-slate-50 transition-colors" title="変更を破棄して閉じる">キャンセル</button>
-            <button type="button" onClick={() => save()} className="px-6 py-2 bg-[#065084] hover:bg-[#05406a] text-white rounded font-bold transition-colors" title="職員情報を保存する">保存</button>
+            <button type="button" onClick={onClose} className="px-4 py-1.5 border rounded text-sm hover:bg-slate-50 transition-colors" title="変更を破棄して閉じる">キャンセル</button>
+            <button type="button" onClick={() => save()} className="px-5 py-1.5 bg-[#065084] hover:bg-[#05406a] text-white rounded text-sm font-bold transition-colors" title="職員情報を保存する">保存</button>
           </div>
         </div>
 
