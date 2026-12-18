@@ -20,7 +20,7 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
          }
       }
     } 
-  }, [isOpen, defaultName, options]);
+  }, [isOpen, defaultName, options, defaultShowCount]);
   
   if (!isOpen) return null;
   
@@ -28,7 +28,7 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
   
   return (
     <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center z-[200] p-4 animate-in">
-      <div className="bg-white rounded-lg p-6 w-full max-w-sm shadow-xl border-t-4 border-[#0F828C] animate-in zoom-in-95">
+      <div className="bg-white rounded-lg p-6 w-full max-w-lg shadow-xl border-t-4 border-[#0F828C] animate-in zoom-in-95">
         <h3 className="text-lg font-bold text-[#320A6B] mb-4">保存ファイル名の設定</h3>
         <div className="space-y-4">
           {options && (
@@ -116,7 +116,7 @@ export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListS
 
   return (
     <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center z-[200] p-4 backdrop-blur-sm animate-in">
-      <div className="bg-white rounded-lg p-6 w-full max-w-lg shadow-xl border-t-4 border-[#0F828C] flex flex-col max-h-[80vh] animate-in zoom-in-95">
+      <div className="bg-white rounded-lg p-6 w-full max-w-2xl shadow-xl border-t-4 border-[#0F828C] flex flex-col max-h-[80vh] animate-in zoom-in-95">
         <h3 className="text-lg font-bold text-[#320A6B] mb-4 flex items-center gap-2">
           <FolderOpen className="w-5 h-5 text-[#0F828C]" />
           ファイルを開く
@@ -133,10 +133,10 @@ export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListS
           ) : (
             <div className="space-y-2">
               {snapshots.map(snap => (
-                <div key={snap.id} className="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-lg shadow-sm hover:border-[#0F828C] transition-colors group">
-                  <div className="flex flex-col flex-1 min-w-0 mr-4 cursor-pointer" onClick={() => { onLoadData(snap.data, snap.name); onClose(); }}>
-                    <div className="font-bold text-sm text-slate-800 truncate">{snap.name}</div>
-                    <div className="text-xs text-slate-500">{new Date(snap.timestamp).toLocaleString()}</div>
+                <div key={snap.id} className="flex items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-lg shadow-sm hover:border-[#0F828C] transition-colors group">
+                  <div className="flex flex-col flex-1 min-w-0 cursor-pointer" onClick={() => { onLoadData(snap.data, snap.name); onClose(); }}>
+                    <div className="font-bold text-sm text-slate-800 break-words [overflow-wrap:anywhere] leading-snug" title={snap.name}>{snap.name}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">{new Date(snap.timestamp).toLocaleString()}</div>
                   </div>
                   <button 
                     onClick={(e) => {
@@ -147,7 +147,7 @@ export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListS
                         });
                       }
                     }}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                    className="p-1.5 shrink-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
                     title="削除"
                   >
                     <Trash2 className="w-4 h-4" />
