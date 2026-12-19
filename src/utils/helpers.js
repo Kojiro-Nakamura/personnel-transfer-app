@@ -510,6 +510,15 @@ export const downloadFile = (content, mimeType, filename) => {
   link.click();
 };
 
+export const sanitizeCsvCell = (value) => {
+  const str = String(value ?? '');
+  const needsNeutralize =
+    /^[=@\t\r]/.test(str) ||
+    (/^[+-]/.test(str) && str.length > 1 && !/^[+-]\d+(\.\d+)?$/.test(str));
+  const safeStr = needsNeutralize ? `'${str}` : str;
+  return `"${safeStr.replace(/"/g, '""')}"`;
+};
+
 export const getMaxGroupLevel = (group, gm) => {
   let maxLevel = 0;
   const checkCurrent = (emp) => {

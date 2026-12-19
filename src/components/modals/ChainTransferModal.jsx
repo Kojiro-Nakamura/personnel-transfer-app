@@ -30,6 +30,16 @@ const formatPostInfo = (post) => {
   return <><span className="text-gray-700">{post.dept}</span><span>{post.title}</span></>;
 };
 
+const renderMultilineText = (text) => {
+  const lines = String(text ?? '').split('\n');
+  return lines.map((line, idx) => (
+    <React.Fragment key={idx}>
+      {idx > 0 && <br />}
+      {line}
+    </React.Fragment>
+  ));
+};
+
 const getDisplayName = (move) => {
   let prefix = move.isPromotedToFukuShunin ? "E! " : 
                move.isPromotedToShocho ? "! " : 
@@ -136,7 +146,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
     const currentSortKey = isDesig ? designatedSortKey : sortKey;
     const currentSortOrder = isDesig ? designatedSortOrder : sortOrder;
     const isSorted = currentSortKey === key;
-    const plainTextLabel = label.replace(/<[^>]*>?/gm, '');
+    const plainTextLabel = String(label || '').replace(/\n/g, '');
 
     let sortIcon = <span className="inline-flex"><span className="w-3 h-3 text-gray-300">↕</span></span>;
     if (isSorted) {
@@ -161,7 +171,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
         title={`${plainTextLabel}で並べ替え`}
       >
         <div className="flex items-center justify-between gap-1">
-          <span dangerouslySetInnerHTML={{ __html: label }}></span>
+          <span>{renderMultilineText(label)}</span>
           {sortIcon}
         </div>
       </th>
@@ -315,7 +325,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
         successor = incomingMoves[0];
         usedToMoves.add(successor);
       }
-      const reason = move.toPost.type === 'retired' ? '退職' : `異動<br>(${move.toPost.label})`;
+      const reason = move.toPost.type === 'retired' ? '退職' : `異動\n(${move.toPost.label})`;
       listRows.push({ predecessor: move, successor, reason });
     });
 
@@ -411,13 +421,13 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
       { label: '班係', key: 'predGroup', cls: 'text-left' },
       { label: '職員番号', key: 'predEmpNo', cls: 'text-center min-w-[5rem] w-20 leading-tight' },
       { label: '氏名', key: 'predName', cls: 'text-left' },
-      { label: `年齢<br>R${targetYearR}.4.1時点`, key: 'predAge', cls: 'text-center leading-tight' },
+      { label: `年齢\nR${targetYearR}.4.1時点`, key: 'predAge', cls: 'text-center leading-tight' },
       { label: '事由', key: 'reason', cls: 'text-left' },
-      { label: '現所属<br>年数', key: 'currentYears', cls: 'text-center leading-tight !border-r-[3px]' },
-      { label: '後任者<br>職員番号', key: 'succEmpNo', cls: 'text-center min-w-[5rem] w-20 leading-tight' },
+      { label: '現所属\n年数', key: 'currentYears', cls: 'text-center leading-tight !border-r-[3px]' },
+      { label: '後任者\n職員番号', key: 'succEmpNo', cls: 'text-center min-w-[5rem] w-20 leading-tight' },
       { label: '後任者 氏名', key: 'succName', cls: 'text-left leading-tight' },
-      { label: '昇任<br>昇格', key: 'isPromoted', cls: 'text-center leading-tight' },
-      { label: `年齢<br>R${targetYearR}.4.1時点`, key: 'succAge', cls: 'text-center leading-tight' },
+      { label: '昇任\n昇格', key: 'isPromoted', cls: 'text-center leading-tight' },
+      { label: `年齢\nR${targetYearR}.4.1時点`, key: 'succAge', cls: 'text-center leading-tight' },
       { label: `R${prevYearR}年度所属・職名`, key: 'succPostLabel', cls: 'text-left leading-tight' },
       { label: '特記事項', key: 'noteStr', cls: 'text-left' }
     ];
@@ -452,7 +462,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
                     <td className="border-r border-black p-1.5 text-center min-w-[5rem] w-20">{r.predEmpNo}</td>
                     <td className="border-r border-black p-1.5 whitespace-pre-wrap">{r.predName}</td>
                     <td className="border-r border-black p-1.5 text-center">{r.predAge}</td>
-                    <td className={`border-r border-black p-1.5 max-w-[120px] break-words font-bold ${reasonColor}`} dangerouslySetInnerHTML={{ __html: r.reason }}></td>
+                    <td className={`border-r border-black p-1.5 max-w-[120px] break-words font-bold ${reasonColor}`}>{renderMultilineText(r.reason)}</td>
                     <td className="border-r-[3px] border-black p-1.5 text-center whitespace-nowrap">{r.currentYears ? r.currentYears + '年' : ''}</td>
                     <td className="border-r border-black p-1.5 text-center min-w-[5rem] w-20">{r.succEmpNo}</td>
                     <td className={`border-r border-black p-1.5 whitespace-pre-wrap ${succNameClass}`}>{r.succName}</td>
@@ -501,16 +511,16 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
 
     const headerColsBottom = [
       { label: '氏　名', key: 'predName', cls: 'text-center bg-gray-50' },
-      { label: `年齢<br>R${targetYearR}.4.1<br>時点`, key: 'predAge', cls: 'text-center bg-gray-50 leading-tight' },
-      { label: `現所属<br>年数<br>R${targetYearR}.3.31<br>時点`, key: 'predCurrentYears', cls: 'text-center bg-gray-50 leading-tight' },
-      { label: `在職<br>年数<br>R${targetYearR}.3.31<br>時点`, key: 'predTitleYears', cls: 'text-center bg-gray-50 leading-tight' },
-      { label: `現格付<br>年数<br>R${targetYearR}.3.31<br>時点`, key: 'predGradeYears', cls: `text-center bg-[#03AF7A]/10 ${COLORS.RETAINING} font-bold leading-tight` },
+      { label: `年齢\nR${targetYearR}.4.1\n時点`, key: 'predAge', cls: 'text-center bg-gray-50 leading-tight' },
+      { label: `現所属\n年数\nR${targetYearR}.3.31\n時点`, key: 'predCurrentYears', cls: 'text-center bg-gray-50 leading-tight' },
+      { label: `在職\n年数\nR${targetYearR}.3.31\n時点`, key: 'predTitleYears', cls: 'text-center bg-gray-50 leading-tight' },
+      { label: `現格付\n年数\nR${targetYearR}.3.31\n時点`, key: 'predGradeYears', cls: `text-center bg-[#03AF7A]/10 ${COLORS.RETAINING} font-bold leading-tight` },
       { label: '異動案', key: 'predReason', cls: 'text-center bg-blue-100/50 !border-r-[3px]' },
       { label: '氏名', key: 'succName', cls: 'text-center bg-gray-50' },
-      { label: `年齢<br>R${targetYearR}.4.1<br>時点`, key: 'succAge', cls: 'text-center bg-gray-50 leading-tight' },
-      { label: `現所属<br>年数<br>R${targetYearR}.3.31<br>時点`, key: 'succCurrentYears', cls: 'text-center bg-gray-50 leading-tight' },
-      { label: `在職<br>年数<br>R${targetYearR}.3.31<br>時点`, key: 'succTitleYears', cls: 'text-center bg-gray-50 leading-tight' },
-      { label: `現格付<br>年数<br>R${targetYearR}.3.31<br>時点`, key: 'succGradeYears', cls: `text-center bg-[#03AF7A]/10 ${COLORS.RETAINING} font-bold leading-tight` },
+      { label: `年齢\nR${targetYearR}.4.1\n時点`, key: 'succAge', cls: 'text-center bg-gray-50 leading-tight' },
+      { label: `現所属\n年数\nR${targetYearR}.3.31\n時点`, key: 'succCurrentYears', cls: 'text-center bg-gray-50 leading-tight' },
+      { label: `在職\n年数\nR${targetYearR}.3.31\n時点`, key: 'succTitleYears', cls: 'text-center bg-gray-50 leading-tight' },
+      { label: `現格付\n年数\nR${targetYearR}.3.31\n時点`, key: 'succGradeYears', cls: `text-center bg-[#03AF7A]/10 ${COLORS.RETAINING} font-bold leading-tight` },
       { label: `R${prevYearR}年度 所属・職名`, key: 'succPostLabel', cls: 'text-center min-w-[120px]' },
       { label: '備　考', key: 'succRemark', cls: 'text-center min-w-[80px]' }
     ];

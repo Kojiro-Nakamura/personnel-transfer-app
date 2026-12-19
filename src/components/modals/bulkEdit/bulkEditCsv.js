@@ -2,6 +2,7 @@ import {
   parseJapaneseDate,
   parseCSVRow,
   downloadFile,
+  sanitizeCsvCell,
   calculateAge,
   parsePromoDate,
   getEraFormattedYear,
@@ -113,7 +114,7 @@ export const exportBulkCSV = (emps, localDepts, historyYears, targetYear) => {
         return histMap.get(year) || '';
       })
     ];
-    return row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',');
+    return row.map(cell => sanitizeCsvCell(cell)).join(',');
   });
 
   const content = "\uFEFF" + headers.join(',') + "\n" + rows.join("\n");

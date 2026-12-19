@@ -973,6 +973,13 @@ export function buildSimulatorStandaloneHtml({
       if (includeNames) {
         headers.push('65歳定年退職等対象者', '60歳役職定年対象者');
       }
+      function csvCell(val) {
+        var str = String(val == null ? '' : val);
+        if (/^[=@\\t\\r]/.test(str) || (/^[+-]/.test(str) && str.length > 1 && !/^[+-]\\d+(\\.\\d+)?$/.test(str))) {
+          str = "'" + str;
+        }
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
       var lines = [headers.join(',')];
       sim.yearly.forEach(function(r) {
         var diff = Math.round(r.total) - r.yearTarget;
@@ -990,7 +997,7 @@ export function buildSimulatorStandaloneHtml({
           diff
         ];
         if (includeNames) {
-          row.push('"' + r.retire65Names.join('・') + '"', '"' + r.yakushoku60Names.join('・') + '"');
+          row.push(csvCell(r.retire65Names.join('・')), csvCell(r.yakushoku60Names.join('・')));
         }
         lines.push(row.join(','));
       });
@@ -2149,9 +2156,11 @@ export function buildSimulatorStandaloneHtml({
         if (modalClone) modalClone.classList.remove('open');
         var payloadClone = docClone.querySelector('#sim-payload');
         payloadClone.textContent = JSON.stringify(nextPayload)
-          .replace(/</g, '\\u003c')
-          .replace(/>/g, '\\u003e')
-          .replace(/&/g, '\\u0026');
+          .replace(/</g, '\\\\u003c')
+          .replace(/>/g, '\\\\u003e')
+          .replace(/&/g, '\\\\u0026')
+          .replace(/\\u2028/g, '\\\\u2028')
+          .replace(/\\u2029/g, '\\\\u2029');
 
         var htmlStr = '<!DOCTYPE html>\\n' + docClone.outerHTML;
         var blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8;' });

@@ -1,4 +1,4 @@
-import { parseJapaneseDate } from './helpers.js';
+import { parseJapaneseDate, sanitizeCsvCell } from './helpers.js';
 
 export function getBirthFiscalYearForSim(dateStr) {
   const clean = parseJapaneseDate(dateStr);
@@ -451,8 +451,8 @@ export function exportSimulationCsv(sim, planName = '') {
       Math.round(r.age60to64),
       r.yearTarget,
       diff,
-      `"${r.retire65Names.join('・')}"`,
-      `"${r.yakushoku60Names.join('・')}"`
+      sanitizeCsvCell(r.retire65Names.join('・')),
+      sanitizeCsvCell(r.yakushoku60Names.join('・'))
     ];
     lines.push(row.join(','));
   });

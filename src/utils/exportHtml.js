@@ -31,15 +31,15 @@ export const generateAndDownloadHTML = (employees, departments, targetYear, file
 
 
 
-  const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  const escapeHtml = (text) => String(text ?? '').replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 
   const currSummaryStr = generateGradeSummary(employees, false);
   const nextSummaryStr = generateGradeSummary(employees, true);
   const planStats = computePlanSummaryStats(employees);
 
   const summaryHtml = `
-    <div style="font-weight:bold; margin-bottom: 2px; font-size:12px; color:#0369A1;">【${targetYear - 1}(R${targetYear - 2019})】 ${currSummaryStr}</div>
-    <div style="font-weight:bold; margin-bottom: 4px; font-size:12px; color:#0369A1;">【${targetYear}(R${targetYear - 2018})】 ${nextSummaryStr}</div>
+    <div style="font-weight:bold; margin-bottom: 2px; font-size:12px; color:#0369A1;">【${targetYear - 1}(R${targetYear - 2019})】 ${escapeHtml(currSummaryStr)}</div>
+    <div style="font-weight:bold; margin-bottom: 4px; font-size:12px; color:#0369A1;">【${targetYear}(R${targetYear - 2018})】 ${escapeHtml(nextSummaryStr)}</div>
   `;
 
   const scriptStr = `
@@ -241,7 +241,7 @@ export const generateAndDownloadHTML = (employees, departments, targetYear, file
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
-<title>${targetEraShort}職員一覧HTML</title>
+<title>${escapeHtml(targetEraShort)}職員一覧HTML</title>
 <style>
   body { font-family: "BIZ UDPGothic", "BIZ UDPゴシック", "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif; font-size: 11px; margin: 0; color: #334155; -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
   table { border-collapse: separate; border-spacing: 0; width: max-content; }
@@ -305,7 +305,7 @@ ${scriptStr}
 </script>
 </head>
 <body>
-<h2 style="margin-top: 0; margin-bottom: 2px;">${targetYear}年度(R${targetYear - 2018})人事異動案 【${escapeHtml(fileName.replace(/\.html$/, ''))}】</h2>
+<h2 style="margin-top: 0; margin-bottom: 2px;">${targetYear}年度(R${targetYear - 2018})人事異動案 【${escapeHtml(String(fileName || '').replace(/\.html$/, ''))}】</h2>
 ${summaryHtml}
 <table id="empTable">
   <thead>
@@ -329,8 +329,8 @@ ${summaryHtml}
       <th class="sticky-name bg-slate" style="vertical-align: middle; padding: 1px;"><div style="display:flex; gap:2px; justify-content:center;"><button onclick="resetSort()" style="cursor: pointer; font-size: 9px; padding: 1px 3px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 3px; color: #334155;">最初に戻す</button><button onclick="clearSelection()" style="cursor: pointer; font-size: 9px; padding: 1px 3px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 3px; color: #334155;">選択解除</button></div></th>
       <th class="sticky-age bg-slate" style="vertical-align: middle; padding: 1px;"><div style="display:flex; justify-content:center;"><button onclick="saveHTML()" style="cursor: pointer; font-size: 9px; padding: 1px 3px; background: #e2e8f0; border: 1px solid #94a3b8; border-radius: 3px; color: #334155;">保存</button></div></th>
       <th colspan="9" class="bg-slate">基本情報</th>
-      <th colspan="7" class="bg-amber">今年度（現行）${getEraFormattedYear(targetYear - 1)}　${planStats.currCountLabel}</th>
-      <th colspan="7" class="bg-blue">来年度（新組織）${getEraFormattedYear(targetYear)}　${planStats.nextCountLabel}</th>
+      <th colspan="7" class="bg-amber">今年度（現行）${escapeHtml(getEraFormattedYear(targetYear - 1))}　${escapeHtml(planStats.currCountLabel)}</th>
+      <th colspan="7" class="bg-blue">来年度（新組織）${escapeHtml(getEraFormattedYear(targetYear))}　${escapeHtml(planStats.nextCountLabel)}</th>
       <th colspan="10" class="bg-fuchsia">昇級年度</th>
       ${historyYears.length > 0 ? `<th colspan="${historyYears.length}" class="bg-emerald">履歴</th>` : ''}
     </tr>
@@ -420,6 +420,8 @@ ${summaryHtml}
       const renderPromo = (key) => {
         let isNextPromo = false;
         let cellVal = emp[key] || '';
+        const pKeys = ['hireDate', 'promoYearChief', 'promoYearAssistant1', 'promoYearAssistant2', 'promoYearAssistant3', 'promoYearSecHead', 'promoYearDivHead', 'promoYearDeputyHead', 'promoYearDeptHead'];
+        const idx = pKeys.indexOf(key);
 
         if (getGradeLevel(emp.nextGrade) > getGradeLevel(emp.currentGrade) && gradeToPromoKey[emp.nextGrade] === key) {
            isNextPromo = true;
@@ -441,26 +443,26 @@ ${summaryHtml}
         if (cellVal) {
           const diff = (prevDate && cellVal) ? calculateServiceYears(prevDate, cellVal, true) : null;
           if (diff !== null) {
-            cellHtml += `<span style="font-size: 10px; color: #1e293b; font-weight: bold; margin-right: 2px;">${formatServiceYearsText(diff)}></span>`;
+            cellHtml += `<span style="font-size: 10px; color: #1e293b; font-weight: bold; margin-right: 2px;">${escapeHtml(formatServiceYearsText(diff))}></span>`;
           } else {
             cellHtml += `<span class="arrow">&gt;</span>`;
           }
           const isNonAprilFirst = String(cellVal).length >= 10 && !String(cellVal).endsWith('-04-01');
           const dateColor = isNonAprilFirst ? '#e11d48' : '#0f172a';
           const textShadow = isNonAprilFirst ? 'text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 -1px 0 #fff, 0 1px 0 #fff, -1px 0 0 #fff, 1px 0 0 #fff;' : '';
-          cellHtml += `<span style="font-size: 11px; font-weight: bold; color: ${dateColor}; ${textShadow}">${formatDateForDisplay(cellVal)}</span>`;
+          cellHtml += `<span style="font-size: 11px; font-weight: bold; color: ${dateColor}; ${textShadow}">${escapeHtml(formatDateForDisplay(cellVal))}</span>`;
           const y = parseInt(String(cellVal).split('-')[0], 10);
           if (emp.birthDate && !isNaN(y)) {
              const promoAge = calculateAge(emp.birthDate, y);
              if (promoAge !== null && !isNaN(promoAge)) {
-                cellHtml += `<span style="font-size: 10px; color: #334155; margin-left: 2px;">${promoAge}歳</span>`;
+                cellHtml += `<span style="font-size: 10px; color: #334155; margin-left: 2px;">${escapeHtml(promoAge)}歳</span>`;
              }
           }
         }
         
         const promoColor = isNextPromo ? getPromotedBgColorCode(emp.nextGrade) : '';
         const styleStr = promoColor ? ` style="background-color: ${promoColor} !important;"` : '';
-        return `<td class="bg-fuchsia" data-val="${cellVal||''}"${styleStr}><div style="display:flex;align-items:center;justify-content:center;">${cellHtml}</div></td>`;
+        return `<td class="bg-fuchsia" data-val="${escapeHtml(cellVal)}"${styleStr}><div style="display:flex;align-items:center;justify-content:center;">${cellHtml}</div></td>`;
       };
 
       const renderFinalDiff = (nStyle) => {
@@ -517,7 +519,7 @@ ${summaryHtml}
           hStr = hist ? hist.department : '';
         }
         
-        let displayStr = hStr;
+        let displayStr = escapeHtml(hStr);
         if (hStr && hStr !== ' / 課直属' && hStr !== '未配置' && hStr !== '-') {
           if (year === targetYear || prevDept === null || hStr !== prevDept) {
             histStyleCss += `color: #000; font-weight: bold; font-style: italic; `;
@@ -526,7 +528,7 @@ ${summaryHtml}
 
           const histAge = (emp.birthDate && !isNaN(year)) ? calculateAge(emp.birthDate, year) : null;
           if (histAge !== null && !isNaN(histAge)) {
-            displayStr = `${hStr} <span style="font-size: 0.85em;">(${histAge}歳)</span>`;
+            displayStr = `${escapeHtml(hStr)} <span style="font-size: 0.85em;">(${escapeHtml(histAge)}歳)</span>`;
           }
         }
 
@@ -536,7 +538,7 @@ ${summaryHtml}
         }
 
         const histStyleAttr = histStyleCss ? ` style="${histStyleCss}"` : '';
-        histHtml += `<td class="bg-emerald" data-val="${hStr}"${histStyleAttr}>${displayStr}</td>`;
+        histHtml += `<td class="bg-emerald" data-val="${escapeHtml(hStr)}"${histStyleAttr}>${displayStr}</td>`;
       });
 
             let ageNum = '';
@@ -559,38 +561,50 @@ ${summaryHtml}
       const nextPromoColor = isNextPromoted ? getPromotedBgColorCode(emp.nextGrade) : '';
       const nStyle = nextPromoColor ? ` style="background-color: ${nextPromoColor} !important;"` : '';
 
+      const currYearsVal = getEmpCurrentYears(emp, targetYear - 1, false);
+      const currSkillsVal = (emp.currentSkills || []).join('、') || '';
+      const escapedName = escapeHtml(nameVal);
+      const escapedAge = escapeHtml(ageNum);
+      const escapedCurrDept = escapeHtml(cDeptName);
+      const escapedNextDept = escapeHtml(nDeptName);
+      const escapedNextTitle = escapeHtml(nTitle);
+      const escapedNextGrade = escapeHtml(nGrade);
+      const escapedNextSkills = escapeHtml(nSkills);
+      const escapedNextEmpType = escapeHtml(nEmpType);
+      const escapedNextExclude = escapeHtml(nExclude);
+
       html += `
     <tr data-original-index="${index}">
-      <td class="sticky-name text-left" data-val="${nameVal}"${nStyle}><span class="drag-handle" style="cursor: grab; margin-right: 4px; color: #94a3b8;" title="ドラッグで並べ替え">≡</span>${nameVal}</td>
-      <td class="sticky-age" data-val="${ageNum}"${nStyle}>${ageNum !== '' ? ageNum + '歳' : ''}</td>
-      <td class="bg-slate" data-val="${emp.furigana||''}">${emp.furigana||''}</td>
-      <td class="bg-slate" data-val="${emp.employeeNumber||''}">${emp.employeeNumber||''}</td>
-      <td class="bg-slate" data-val="${emp.gender||''}">${emp.gender||''}</td>
-      <td class="bg-slate" data-val="${emp.birthDate||''}">${formatWithEra(emp.birthDate)}</td>
-      <td class="bg-slate" data-val="${emp.education||''}">${emp.education||''}</td>
-      <td class="bg-slate" data-val="${emp.hireDate||''}">${formatWithEra(emp.hireDate)}</td>
-      <td class="bg-slate" data-val="${emp.note||''}">${emp.note||''}</td>
-      <td class="bg-slate" data-val="${emp.desiredAssignment||''}">${emp.desiredAssignment||''}</td>
-      <td class="bg-slate" data-val="${emp.specialCircumstances||''}">${emp.specialCircumstances||''}</td>
-      <td class="bg-amber" data-val="${cDeptName}">${cDeptName}</td>
-      <td class="bg-amber" data-val="${emp.currentTitle||''}">${emp.currentTitle||''}</td>
-      <td class="bg-amber" data-val="${emp.currentGrade||''}">${emp.currentGrade||''}</td>
-      <td class="bg-amber" data-val="${getEmpCurrentYears(emp, targetYear - 1, false)}">${getEmpCurrentYears(emp, targetYear - 1, false)}</td>
-      <td class="bg-amber" data-val="${(emp.currentSkills || []).join('、')||''}">${(emp.currentSkills || []).join('、')||''}</td>
-      <td class="bg-amber" data-val="${emp.currentEmploymentType||''}">${emp.currentEmploymentType||''}</td>
-      <td class="bg-amber" data-val="${emp.currentExclude||''}">${emp.currentExclude||''}</td>
+      <td class="sticky-name text-left" data-val="${escapedName}"${nStyle}><span class="drag-handle" style="cursor: grab; margin-right: 4px; color: #94a3b8;" title="ドラッグで並べ替え">≡</span>${escapedName}</td>
+      <td class="sticky-age" data-val="${escapedAge}"${nStyle}>${ageNum !== '' ? escapedAge + '歳' : ''}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.furigana||'')}">${escapeHtml(emp.furigana||'')}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.employeeNumber||'')}">${escapeHtml(emp.employeeNumber||'')}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.gender||'')}">${escapeHtml(emp.gender||'')}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.birthDate||'')}">${escapeHtml(formatWithEra(emp.birthDate))}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.education||'')}">${escapeHtml(emp.education||'')}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.hireDate||'')}">${escapeHtml(formatWithEra(emp.hireDate))}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.note||'')}">${escapeHtml(emp.note||'')}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.desiredAssignment||'')}">${escapeHtml(emp.desiredAssignment||'')}</td>
+      <td class="bg-slate" data-val="${escapeHtml(emp.specialCircumstances||'')}">${escapeHtml(emp.specialCircumstances||'')}</td>
+      <td class="bg-amber" data-val="${escapedCurrDept}">${escapedCurrDept}</td>
+      <td class="bg-amber" data-val="${escapeHtml(emp.currentTitle||'')}">${escapeHtml(emp.currentTitle||'')}</td>
+      <td class="bg-amber" data-val="${escapeHtml(emp.currentGrade||'')}">${escapeHtml(emp.currentGrade||'')}</td>
+      <td class="bg-amber" data-val="${escapeHtml(currYearsVal)}">${escapeHtml(currYearsVal)}</td>
+      <td class="bg-amber" data-val="${escapeHtml(currSkillsVal)}">${escapeHtml(currSkillsVal)}</td>
+      <td class="bg-amber" data-val="${escapeHtml(emp.currentEmploymentType||'')}">${escapeHtml(emp.currentEmploymentType||'')}</td>
+      <td class="bg-amber" data-val="${escapeHtml(emp.currentExclude||'')}">${escapeHtml(emp.currentExclude||'')}</td>
       
-      <td class="bg-blue" data-val="${nDeptName}"${nStyle}>${nDeptName}</td>
-      <td class="bg-blue" data-val="${nTitle}"${nStyle}>${nTitle}</td>
-      <td class="bg-blue" data-val="${nGrade}"${nStyle}>${nGrade}</td>
+      <td class="bg-blue" data-val="${escapedNextDept}"${nStyle}>${escapedNextDept}</td>
+      <td class="bg-blue" data-val="${escapedNextTitle}"${nStyle}>${escapedNextTitle}</td>
+      <td class="bg-blue" data-val="${escapedNextGrade}"${nStyle}>${escapedNextGrade}</td>
       ${(() => {
         if (isNextRetired) return `<td class="bg-blue" data-val=""${nStyle}></td>`;
         const valYears = getEmpCurrentYears(emp, targetYear, true);
-        return `<td class="bg-blue" data-val="${valYears}"${nStyle}>${valYears}</td>`;
+        return `<td class="bg-blue" data-val="${escapeHtml(valYears)}"${nStyle}>${escapeHtml(valYears)}</td>`;
       })()}
-      <td class="bg-blue" data-val="${nSkills}"${nStyle}>${nSkills}</td>
-      <td class="bg-blue" data-val="${nEmpType}"${nStyle}>${nEmpType}</td>
-      <td class="bg-blue" data-val="${nExclude}"${nStyle}>${nExclude}</td>
+      <td class="bg-blue" data-val="${escapedNextSkills}"${nStyle}>${escapedNextSkills}</td>
+      <td class="bg-blue" data-val="${escapedNextEmpType}"${nStyle}>${escapedNextEmpType}</td>
+      <td class="bg-blue" data-val="${escapedNextExclude}"${nStyle}>${escapedNextExclude}</td>
       
       ${(() => {
         let cellHtml = '';
@@ -599,15 +613,15 @@ ${summaryHtml}
           const dateColor = isNonAprilFirst ? '#e11d48' : '#0f172a';
           const textShadow = isNonAprilFirst ? 'text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff, 0 -1px 0 #fff, 0 1px 0 #fff, -1px 0 0 #fff, 1px 0 0 #fff;' : '';
           const displayDate = formatDateForDisplay(emp.hireDate);
-          cellHtml = `<span style="font-size: 11px; font-weight: bold; color: ${dateColor}; ${textShadow}">${displayDate}</span>`;
+          cellHtml = `<span style="font-size: 11px; font-weight: bold; color: ${dateColor}; ${textShadow}">${escapeHtml(displayDate)}</span>`;
           
           const y = parseInt(String(emp.hireDate).split('-')[0], 10);
           if (emp.birthDate && !isNaN(y)) {
              const ag = calculateAge(emp.birthDate, y);
-             if (ag) cellHtml += `<span style="font-size: 10px; color: #334155; margin-left: 2px;">${ag}歳</span>`;
+             if (ag) cellHtml += `<span style="font-size: 10px; color: #334155; margin-left: 2px;">${escapeHtml(ag)}歳</span>`;
           }
         }
-        return `<td class="bg-fuchsia" data-val="${cellHtml}"><div style="display:flex;align-items:center;justify-content:center;">${cellHtml}</div></td>`;
+        return `<td class="bg-fuchsia" data-val="${escapeHtml(emp.hireDate || '')}"><div style="display:flex;align-items:center;justify-content:center;">${cellHtml}</div></td>`;
       })()}
       ${renderPromo('promoYearChief')}
       ${renderPromo('promoYearAssistant1')}
