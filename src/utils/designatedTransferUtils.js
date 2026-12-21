@@ -3,6 +3,7 @@ import {
   buildDeptMap,
   buildHonchoDeptIdSet,
   formatOfficialPostLabel,
+  formatOfficialPostParts,
   getEmpCurrentYears,
   getEmpTitleYears,
   calculateGradeYears,
@@ -11,6 +12,7 @@ import {
   isAssistant2Grade,
   isAssistant3Grade,
   isTempRemark,
+  resolveOfficialTitle,
   traverseOrgTree
 } from './helpers.js';
 
@@ -31,16 +33,21 @@ export const inferOwnJobName = (fileName = '') => {
   return '';
 };
 
-const formatExcludedParenLabel = (excludeStr) => {
-  const clean = String(excludeStr || '').trim().replace(/^[（(]|[）)]$/g, '');
+export const formatJobWithSuffix = (jobStr) => {
+  const clean = String(jobStr || '').trim().replace(/^[（(]|[）)]$/g, '');
   if (!clean) return '';
-  if (clean.endsWith('職') || clean.includes('短時間') || clean.includes('育休')) {
-    return `（${clean}）`;
+  if (/(?:職|師|士|員|官)$/.test(clean) || clean.includes('短時間') || clean.includes('育休') || clean.includes('（') || clean.includes('(')) {
+    return clean;
   }
-  return `（${clean}職）`;
+  return `${clean}職`;
 };
 
-const toShortJobName = (excludeStr) => {
+const formatExcludedParenLabel = (excludeStr) => {
+  const label = formatJobWithSuffix(excludeStr);
+  return label ? `（${label}）` : '';
+};
+
+export const toShortJobName = (excludeStr) => {
   const clean = String(excludeStr || '').trim().replace(/^[（(]|[）)]$/g, '');
   if (!clean) return '';
   return clean.replace(/職$/, '');
@@ -82,12 +89,12 @@ const isYakushokuTeinen = (emp) => {
 
 const formatPostFull = (post) => {
   if (!post || post.type === 'unassigned' || post.type === 'retired') return '';
+  const resolvedTitle = resolveOfficialTitle(post.title, post.postName);
   if (post.dept || post.group) {
-    return formatOfficialPostLabel(post.dept, post.group, post.title);
+    return formatOfficialPostLabel(post.dept, post.group, resolvedTitle);
   }
   const deptPart = post.fullDept || '';
-  const titlePart = post.title || '';
-  return [deptPart, titlePart].filter(Boolean).join('　');
+  return [deptPart, resolvedTitle].filter(Boolean).join('　');
 };
 
 const BASE_TITLE_PREFIXES = [
@@ -197,6 +204,27 @@ const getAssistant2To3Remark = (emp, fromPost, toPost, honchoDeptIds, deptById) 
   const fromRole = formatAssistant2FromRole(emp, fromPost, isCurrHoncho);
   const fullTitle = formatAssistant3Title(emp, toPost, deptById);
   return `（${fromRole} → 本庁課長補佐）\n${fullTitle}`;
+};
+
+const getAssistant3To2Remark = (pred, succ, fromPost, toPost, honchoDeptIds) => {
+  if (!pred || !succ) return '';
+  if (!isAssistant3Grade(pred.currentGrade) || !isAssistant2Grade(succ.nextGrade)) return '';
+  if (!honchoDeptIds.has(succ.departmentId)) return '';
+
+  const predTitle = formatOfficialPostParts(
+    fromPost?.dept,
+    fromPost?.group,
+    resolveOfficialTitle(pred.currentTitle, fromPost?.postName)
+  ).titlePart;
+  const succTitle = formatOfficialPostParts(
+    toPost?.dept,
+    toPost?.group,
+    resolveOfficialTitle(succ.nextTitle, toPost?.postName)
+  ).titlePart;
+  if (predTitle && succTitle && predTitle !== succTitle) {
+    return `格付変更　${predTitle}→${succTitle}`;
+  }
+  return '';
 };
 
 /**
@@ -353,14 +381,21 @@ export const buildDesignatedTransferRows = ({
     }
 
     // !predSt.isOwnDesig && succSt.isOwnDesig
+    const succGrade = getDesignatedDisplayGrade(successor.emp.nextGrade);
+    const predGrade = predSt.isExcludedDesig ? getDesignatedDisplayGrade(predecessor?.emp?.currentGrade) : '';
+    const hasCombinedGradeChange = Boolean(predSt.isExcludedDesig && predGrade && succGrade && predGrade !== succGrade);
     rawRows.push({
       postLabel: formatPostFull(successor.toPost),
-      gradeLabel: getDesignatedDisplayGrade(successor.emp.nextGrade),
+      gradeLabel: succGrade,
       predecessor: predSt.isExcludedDesig ? predecessor : null,
       predSt: predSt.isExcludedDesig ? predSt : EMPTY_STATUS,
       successor,
       succSt,
-      isRetention: false
+      isRetention: false,
+      ...(hasCombinedGradeChange ? {
+        gradeChangeLabel: `格付変更　${predGrade}→${succGrade}`,
+        gradeChangeFromGrade: predGrade
+      } : {})
     });
   };
 
@@ -485,17 +520,23 @@ export const buildDesignatedTransferRows = ({
       predTitleYears = getEmpTitleYears(pred);
       predGradeYears = calculateDesignatedGradeYears(pred, targetYear);
     } else if (predSt.isExcludedDesig) {
-      // 記載例 Row 9: 氏　名に「〇〇　〇〇\n（〇〇職）」、年齢・年数は空欄
+      // 記載例 Row 9: 氏　名に「〇〇　〇〇\n（〇〇職）」、年齢・年数は空欄（格付変更を伴う場合は旧格付を上に付記）
       const parenJob = formatExcludedParenLabel(predSt.exclude);
       const rawName = (pred.name || '').trim();
-      if (rawName && rawName !== predSt.exclude && rawName !== parenJob) {
-        predName = `${rawName}\n${parenJob}`;
-      } else {
-        predName = parenJob;
+      const lines = [];
+      if (row.gradeChangeFromGrade) {
+        lines.push(`（${row.gradeChangeFromGrade}）`);
       }
+      if (rawName && rawName !== predSt.exclude && rawName !== parenJob) {
+        lines.push(rawName);
+      }
+      if (parenJob) {
+        lines.push(parenJob);
+      }
+      predName = lines.join('\n');
     } else if (row.gradeChangeFromGrade) {
-      // 格付変更の新級側行：前任者氏名欄に旧格付「（〇〇級）」を表示
-      predName = `（${row.gradeChangeFromGrade}）`;
+      // 格付変更の新級側行：前任者氏名欄に「（格付変更）」を表示
+      predName = '（格付変更）';
     }
 
     // 異動案（H列: 留任 / 転任 / 退職 / 廃止 / （新設））
@@ -510,13 +551,13 @@ export const buildDesignatedTransferRows = ({
     if (isRetention) {
       predReason = '留任';
     } else if (!predSt.isOwnDesig) {
-      // 格付変更の新級側行は「（新設）」とせず空欄（純新設・他職種からの職種変更は「（新設）」）
+      // 格付変更の新級側行は「（新設）」とせず空欄（純新設・他職種からの職種変更のみは「（新設）」）
       predReason = row.gradeChangeFromGrade ? '' : '（新設）';
     } else if (!succSt.isOwnDesig) {
-      // 来年度に自職種の指定職後任がいない（職種変更による廃止 or ポスト廃止）
+      // 来年度に自職種の指定職後任がいない（職種変更 or ポスト廃止）
       if (succSt.isExcludedDesig) {
-        // 記載例 Row 8: 職種変更（他職種へ） → 「廃止」（前任者が退職の場合のみ「退職」）
-        predReason = isPredRetiring ? '退職' : '廃止';
+        // 他職種への職種変更：退職時は「退職」、現職が通常部署へ転出する場合は「転任」、それ以外は「廃止」
+        predReason = isPredRetiring ? '退職' : (row.predecessor?.toPost?.type === 'regular' ? '転任' : '廃止');
       } else if (isPredRetiring) {
         predReason = '退職';
       } else if (isYakushokuTeinen(pred)) {
@@ -543,7 +584,7 @@ export const buildDesignatedTransferRows = ({
     let succRemark = '';
 
     if (isRetention) {
-      // 記載例 Row 10: 留任時は右側空欄（同一枠内で昇任・昇格・補佐級II→IIIがある場合のみ備考に表示）
+      // 記載例 Row 10: 留任時は右側空欄（同一枠内で昇任・昇格・補佐級II→III・III→II・事務取扱変更がある場合のみ備考に表示）
       const retentionRemarks = [];
       const promoStr = getDesignatedPromoRemark(pred.currentGrade || '', succ.nextGrade || '');
       if (promoStr) {
@@ -552,6 +593,10 @@ export const buildDesignatedTransferRows = ({
       const a2To3Str = getAssistant2To3Remark(succ, row.predecessor?.fromPost, row.successor?.toPost, honchoDeptIds, deptById);
       if (a2To3Str) {
         retentionRemarks.push(a2To3Str);
+      }
+      const a3To2Str = getAssistant3To2Remark(pred, succ, row.predecessor?.fromPost, row.successor?.toPost, honchoDeptIds);
+      if (a3To2Str) {
+        retentionRemarks.push(a3To2Str);
       }
       const jimuChangeStr = getJimuToriatsukaiChangeRemark(pred.currentTitle, succ.nextTitle);
       if (jimuChangeStr) {
@@ -567,13 +612,14 @@ export const buildDesignatedTransferRows = ({
       displaySuccPostLabel = formatPostFull(succPost);
 
       const remarkParts = [];
-      if (predSt.isExcludedDesig) {
-        // 記載例 Row 9: 職種変更　〇〇→〇〇
-        const fromJob = toShortJobName(predSt.exclude);
-        remarkParts.push(`職種変更　${fromJob}→${ownJob}`);
-      }
       if (row.gradeChangeLabel) {
         remarkParts.push(row.gradeChangeLabel);
+      }
+      if (predSt.isExcludedDesig) {
+        // 記載例 Row 9: 職種変更　〇〇職→〇〇職
+        const fromJob = formatJobWithSuffix(predSt.exclude);
+        const toJob = formatJobWithSuffix(ownJob);
+        remarkParts.push(`職種変更　${fromJob}→${toJob}`);
       }
       const promoStr = getDesignatedPromoRemark(succ.currentGrade || '', succ.nextGrade || '');
       if (promoStr) {
@@ -584,6 +630,10 @@ export const buildDesignatedTransferRows = ({
         remarkParts.push(a2To3Str);
       }
       if (predSt.isOwnDesig && !row.gradeChangeLabel) {
+        const a3To2Str = getAssistant3To2Remark(pred, succ, row.predecessor?.fromPost, row.successor?.toPost, honchoDeptIds);
+        if (a3To2Str) {
+          remarkParts.push(a3To2Str);
+        }
         const jimuChangeStr = getJimuToriatsukaiChangeRemark(pred.currentTitle, succ.nextTitle);
         if (jimuChangeStr) {
           remarkParts.push(jimuChangeStr);
@@ -595,17 +645,18 @@ export const buildDesignatedTransferRows = ({
       }
       succRemark = remarkParts.join('\n');
     } else if (succSt.isExcludedDesig) {
-      // 記載例 Row 8: 氏名に「（事務職）」、年齢〜R8所属は空欄、備考に「職種変更　〇〇→事務」
+      // 記載例 Row 8: 氏名に「（事務職）」、年齢〜R8所属は空欄、備考に「職種変更　〇〇職→事務職」
       displaySuccName = formatExcludedParenLabel(succSt.exclude);
-      const toJob = toShortJobName(succSt.exclude);
-      succRemark = `職種変更　${ownJob}→${toJob}`;
+      const fromJob = formatJobWithSuffix(ownJob);
+      const toJob = formatJobWithSuffix(succSt.exclude);
+      succRemark = `職種変更　${fromJob}→${toJob}`;
     } else if (predSt.isOwnDesig) {
-      // ポスト廃止は「（廃止）」、格付変更時は「（格付変更）」と記載
+      // 純廃止は空欄、格付変更時は「（格付変更）」と記載
       if (row.gradeChangeLabel) {
         displaySuccName = '（格付変更）';
         succRemark = row.gradeChangeLabel;
       } else {
-        displaySuccName = '（廃止）';
+        displaySuccName = '';
       }
     }
 

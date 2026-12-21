@@ -4,7 +4,7 @@ import { analyzeChainTransfers, getReason, toReiwa, chunkArray } from '../../uti
 import { generateReasonStats } from '../../utils/reasonUtils.js';
 import { generateDesignatedChangeStats } from '../../utils/designatedChangeUtils.js';
 import { extractDesignatedPromoLists } from '../../utils/promotionUtils.js';
-import { buildDesignatedTransferRows } from '../../utils/designatedTransferUtils.js';
+import { buildDesignatedTransferRows, inferOwnJobName, formatJobWithSuffix } from '../../utils/designatedTransferUtils.js';
 import { getEmpCurrentYears, getFormattedNameWithPrefix, buildDeptMap, traverseOrgTree } from '../../utils/helpers.js';
 
 const COLORS = {
@@ -588,7 +588,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
   };
 
   const renderDesignatedChangeTable = () => {
-    const gradeStats = generateDesignatedChangeStats(departments, employees);
+    const gradeStats = generateDesignatedChangeStats(departments, employees, currentFileName);
     const targetYearR = toReiwa(targetYear);
     const prevYearR = targetYearR - 1;
 
@@ -911,6 +911,8 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
   const renderPromotionTable = () => {
     const { promotionRows } = extractDesignatedPromoLists(employees, departments, targetYear);
     const targetYearR = toReiwa(targetYear);
+    const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
+    const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
 
     return (
       <div className="overflow-auto max-h-[75vh] print:max-h-none print:overflow-visible w-full text-sm">
@@ -918,7 +920,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
           <p className="font-bold text-lg mb-2">■指定職昇任者一覧様式</p>
           <div className="flex flex-wrap justify-between items-end gap-2 text-xs">
             <p className="font-bold">※　格付順に記載して下さい。</p>
-            <p>職種（　　　　　　　　　　）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）</p>
+            <p>職種（{jobText}）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）</p>
           </div>
         </div>
         <div className="max-w-[1250px] mx-auto border-2 border-black">
@@ -964,6 +966,8 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
   const renderAdvancementTable = () => {
     const { advancementRows } = extractDesignatedPromoLists(employees, departments, targetYear);
     const targetYearR = toReiwa(targetYear);
+    const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
+    const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
 
     return (
       <div className="overflow-auto max-h-[75vh] print:max-h-none print:overflow-visible w-full text-sm">
@@ -971,7 +975,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
           <p className="font-bold text-lg mb-2">■指定職昇格者一覧様式</p>
           <div className="flex flex-wrap justify-between items-end gap-2 text-xs">
             <p className="font-bold">※　格付順に記載して下さい。</p>
-            <p>職種（　　　　　　　　　　）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）</p>
+            <p>職種（{jobText}）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）</p>
           </div>
         </div>
         <div className="max-w-[1250px] mx-auto border-2 border-black">

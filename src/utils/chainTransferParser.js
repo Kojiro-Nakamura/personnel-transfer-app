@@ -26,12 +26,16 @@ export const toReiwa = (year) => {
 };
 
 const _createMaps = (departments) => {
-  const deptMap = {}, groupMap = {};
+  const deptMap = {}, groupMap = {}, postMap = {}, groupPostMap = {};
   departments.forEach(d => {
     deptMap[d.id] = d.name;
-    (d.groups || []).forEach(g => { groupMap[g.id] = g.name; });
+    (d.posts || []).forEach(p => { postMap[p.id] = p; });
+    (d.groups || []).forEach(g => {
+      groupMap[g.id] = g.name;
+      (g.posts || []).forEach(gp => { groupPostMap[gp.id] = gp; });
+    });
   });
-  return { deptMap, groupMap };
+  return { deptMap, groupMap, postMap, groupPostMap };
 };
 
 const _getPostId = (emp, isNext) => {
@@ -47,16 +51,24 @@ const _getPostId = (emp, isNext) => {
   return `TITLE|${deptId || ''}|${groupId || ''}|${title || ''}`;
 };
 
-const _getPostDetails = (deptId, groupId, title, maps) => {
-  if (deptId === 'unassigned') return { type: 'unassigned', dept: '', group: '', title: '新規採用', label: '新規採用' };
-  if (deptId === 'retired') return { type: 'retired', dept: '', group: '', title: '退職 / 転出', label: '退職 / 転出' };
+const _getPostDetails = (deptId, groupId, title, maps, postId = null, groupPostId = null, isNext = false) => {
+  if (deptId === 'unassigned') return { type: 'unassigned', dept: '', group: '', title: '新規採用', label: '新規採用', postName: '' };
+  if (deptId === 'retired') return { type: 'retired', dept: '', group: '', title: '退職 / 転出', label: '退職 / 転出', postName: '' };
   
   const dept = maps.deptMap[deptId] || '';
   const group = maps.groupMap[groupId] || '';
   const fullDept = [dept, group].filter(Boolean).join('');
   const postName = [fullDept, title].filter(Boolean).join(' ');
+
+  let slotPostName = '';
+  const slotObj = postId ? maps.postMap?.[postId] : (groupPostId ? maps.groupPostMap?.[groupPostId] : null);
+  if (slotObj) {
+    slotPostName = (isNext && slotObj.nextName && slotObj.nextName.trim())
+      ? slotObj.nextName.trim()
+      : (slotObj.name || '').trim();
+  }
   
-  return { type: 'regular', dept, group, fullDept, title: title || '', label: postName || '(役職なし)' };
+  return { type: 'regular', dept, group, fullDept, title: title || '', label: postName || '(役職なし)', postName: slotPostName };
 };
 
 const _getPromotedSuffix = (currentGrade, nextGrade) => {
@@ -74,8 +86,8 @@ const _getPromotedSuffix = (currentGrade, nextGrade) => {
   return "";
 };
 
-const _createAllMoves = (employees, deptMap, groupMap, targetYear) => {
-  const maps = { deptMap, groupMap };
+const _createAllMoves = (employees, deptMap, groupMap, postMap, groupPostMap, targetYear) => {
+  const maps = { deptMap, groupMap, postMap, groupPostMap };
   const thisYearDate = `${targetYear - 1}-04-01`;
   const nextYearDate = `${targetYear}-04-01`;
 
@@ -93,8 +105,8 @@ const _createAllMoves = (employees, deptMap, groupMap, targetYear) => {
       emp,
       fromPostId: _getPostId(emp, false),
       toPostId: _getPostId(emp, true),
-      fromPost: _getPostDetails(emp.currentDeptId, emp.currentGroupId, emp.currentTitle, maps),
-      toPost: _getPostDetails(emp.departmentId, emp.groupId, emp.nextTitle, maps),
+      fromPost: _getPostDetails(emp.currentDeptId, emp.currentGroupId, emp.currentTitle, maps, emp.currentPostId, emp.currentGroupPostId, false),
+      toPost: _getPostDetails(emp.departmentId, emp.groupId, emp.nextTitle, maps, emp.postId, emp.groupPostId, true),
       isTitleChanged: hasCurrentTitle && emp.currentTitle !== emp.nextTitle, 
       isPromoted: suffix !== "", 
       promotedSuffix: suffix, 
@@ -153,9 +165,9 @@ export const getReason = (chain, movesByFromPost) => {
 };
 
 export const analyzeChainTransfers = (employees, departments, targetYear = 2027) => {
-  const { deptMap, groupMap } = _createMaps(departments || []);
+  const { deptMap, groupMap, postMap, groupPostMap } = _createMaps(departments || []);
   
-  const allEmpMoves = _createAllMoves(employees || [], deptMap, groupMap, targetYear);
+  const allEmpMoves = _createAllMoves(employees || [], deptMap, groupMap, postMap, groupPostMap, targetYear);
   const moves = allEmpMoves.filter(m => m.fromPostId !== m.toPostId);
   const retentions = allEmpMoves.filter(m => m.fromPostId === m.toPostId && m.fromPost.type !== 'unassigned' && m.fromPost.type !== 'retired');
 

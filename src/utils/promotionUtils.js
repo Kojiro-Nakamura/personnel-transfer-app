@@ -10,6 +10,7 @@ import {
   isAssistant2Grade,
   isAssistant3Grade,
   isTempRemark,
+  resolveOfficialTitle,
   traverseOrgTree
 } from './helpers.js';
 
@@ -32,21 +33,38 @@ const BASE_GRADE_RANK = {
   '係長級': 0
 };
 
-const formatDeptAndTitle = (deptObj, groupId, title, isNext) => {
+const formatDeptAndTitle = (deptObj, postId, groupId, groupPostId, title, isNext) => {
   if (!deptObj || deptObj.id === 'unassigned' || deptObj.id === 'retired') return '';
   const dName = (isNext && deptObj.nextName && deptObj.nextName.trim())
     ? deptObj.nextName.trim()
     : (deptObj.name || '').trim();
   let gName = '';
+  let postName = '';
+  if (postId) {
+    const pObj = (deptObj.posts || []).find(p => p.id === postId);
+    if (pObj) {
+      postName = (isNext && pObj.nextName && pObj.nextName.trim())
+        ? pObj.nextName.trim()
+        : (pObj.name || '').trim();
+    }
+  }
   if (groupId) {
     const gObj = (deptObj.groups || []).find(g => g.id === groupId);
     if (gObj) {
       gName = (isNext && gObj.nextName && gObj.nextName.trim())
         ? gObj.nextName.trim()
         : (gObj.name || '').trim();
+      if (!postName && groupPostId) {
+        const gpObj = (gObj.posts || []).find(gp => gp.id === groupPostId);
+        if (gpObj) {
+          postName = (isNext && gpObj.nextName && gpObj.nextName.trim())
+            ? gpObj.nextName.trim()
+            : (gpObj.name || '').trim();
+        }
+      }
     }
   }
-  return formatOfficialPostLabel(dName, gName, title);
+  return formatOfficialPostLabel(dName, gName, resolveOfficialTitle(title, postName));
 };
 
 const compareAgeDesc = (a, b) => {
@@ -126,8 +144,8 @@ export const extractDesignatedPromoLists = (employees = [], departments = [], ta
 
     const cDept = deptById[emp.currentDeptId];
     const nDept = deptById[emp.departmentId];
-    const oldPost = formatDeptAndTitle(cDept, emp.currentGroupId, emp.currentTitle, false);
-    const newPost = formatDeptAndTitle(nDept, emp.groupId, emp.nextTitle, true);
+    const oldPost = formatDeptAndTitle(cDept, emp.currentPostId, emp.currentGroupId, emp.currentGroupPostId, emp.currentTitle, false);
+    const newPost = formatDeptAndTitle(nDept, emp.postId, emp.groupId, emp.groupPostId, emp.nextTitle, true);
     const age = calculateAge(emp.birthDate, targetYear) ?? '';
     const orgOrder = currOrderMap[emp.id] ?? nextOrderMap[emp.id] ?? Number.MAX_SAFE_INTEGER;
 

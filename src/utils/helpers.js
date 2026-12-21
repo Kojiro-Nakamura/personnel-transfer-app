@@ -1074,7 +1074,15 @@ export const getPromoRemark = (currentGrade, nextGrade) => {
   return '';
 };
 
-export const formatOfficialPostLabel = (deptName, groupName, title) => {
+export const resolveOfficialTitle = (empTitle, postName) => {
+  const t = String(empTitle || '').trim();
+  const p = String(postName || '').trim();
+  if (!t) return p;
+  if (p && p.length > t.length && p.endsWith(t)) return p;
+  return t;
+};
+
+export const formatOfficialPostParts = (deptName, groupName, title) => {
   const normalizeMismatchedParens = (str) =>
     str
       .replace(/（([^（）()]*)\)/g, '（$1）')
@@ -1082,7 +1090,7 @@ export const formatOfficialPostLabel = (deptName, groupName, title) => {
 
   const d = String(deptName || '').trim();
   const g = String(groupName || '').trim();
-  const t = normalizeMismatchedParens(String(title || '').trim());
+  let t = normalizeMismatchedParens(String(title || '').trim());
 
   let effectiveGroup = g;
   if (effectiveGroup) {
@@ -1098,28 +1106,41 @@ export const formatOfficialPostLabel = (deptName, groupName, title) => {
       // 職名に既にグループ名が含まれる場合（例: 緑化推進班 ＋ 課長補佐兼緑化推進班長、
       // 森林管理課 ＋ 主幹（森林管理課副課長…）、特用林産部 ＋ 特用林産部長）は重複除去
       effectiveGroup = '';
+    } else if (effectiveGroup.endsWith('班') && t === '班長') {
+      t = `${effectiveGroup}長`;
+      effectiveGroup = '';
+    } else if (effectiveGroup.endsWith('係') && t === '係長') {
+      t = `${effectiveGroup}長`;
+      effectiveGroup = '';
+    } else if (effectiveGroup.endsWith('班') && t === '課長補佐兼班長') {
+      t = `課長補佐兼${effectiveGroup}長`;
+      effectiveGroup = '';
     }
   }
 
   let deptPart = d;
   if (effectiveGroup) {
-    // 「〜課」配下の「〜班」「〜係」は全角スペース区切り（例: 林業振興課　計画推進班　班長）
-    // 「県林業試験場経営環境部」「検査・技術支援課分室」「全国育樹祭推進室式典施設班」等はそのまま連結
-    if (d && d.endsWith('課') && /[班係]$/.test(effectiveGroup)) {
-      deptPart = `${d}　${effectiveGroup}`;
-    } else {
-      deptPart = `${d}${effectiveGroup}`;
-    }
-  } else if (d && t && /^(?:副?部長|総括専門員|専門技術員)(?:[（(\s　]|$)/.test(t)) {
-    // 振興局等の「〜部〜課」所属で部直属の職名の場合は末尾の「〜課」を省略
-    // 例: 伊都振興局農林水産振興部林務課 ＋ 専門技術員 → 伊都振興局農林水産振興部　専門技術員
-    const buDeptMatch = d.match(/^(.+部)[^部]+課$/);
-    if (buDeptMatch) {
-      deptPart = buDeptMatch[1];
+    deptPart = `${d}${effectiveGroup}`;
+  } else if (d && t) {
+    const buKaMatch = d.match(/^(.+部)([^部]+課)$/);
+    if (buKaMatch) {
+      if (t === '課長') {
+        deptPart = buKaMatch[1];
+        t = `${buKaMatch[2]}長`;
+      } else if (/^(?:副?部長|総括専門員|専門技術員)(?:[（(\s　]|$)/.test(t)) {
+        // 振興局等の「〜部〜課」所属で部直属の職名の場合は末尾の「〜課」を省略
+        // 例: 伊都振興局農林水産振興部林務課 ＋ 専門技術員 → 伊都振興局農林水産振興部　専門技術員
+        deptPart = buKaMatch[1];
+      }
     }
   }
 
-  return [deptPart, t].filter(Boolean).join('　');
+  return { deptPart, titlePart: t };
+};
+
+export const formatOfficialPostLabel = (deptName, groupName, title) => {
+  const { deptPart, titlePart } = formatOfficialPostParts(deptName, groupName, title);
+  return [deptPart, titlePart].filter(Boolean).join('　');
 };
 
 

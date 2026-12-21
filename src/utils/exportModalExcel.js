@@ -4,7 +4,7 @@ import { saveWorkbook } from './exportExcel.js';
 import { addReasonSheet } from './exportReasonSheet.js';
 import { generateDesignatedChangeStats } from './designatedChangeUtils.js';
 import { extractDesignatedPromoLists } from './promotionUtils.js';
-import { buildDesignatedTransferRows } from './designatedTransferUtils.js';
+import { buildDesignatedTransferRows, inferOwnJobName, formatJobWithSuffix } from './designatedTransferUtils.js';
 
 const getEmpNo = (emp) => {
   const no = emp?.employeeNumber || emp?.employeeId || emp?.['職員番号'] || emp?.id || '';
@@ -108,13 +108,13 @@ const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retenti
 };
 
 // 1-2. 指定職の増減
-const addModalDesignatedChangeSheet = (workbook, sheetName, targetYear, departments, employees) => {
+const addModalDesignatedChangeSheet = (workbook, sheetName, targetYear, departments, employees, currentFileName = '') => {
   const sheet = workbook.addWorksheet(sheetName, {
     views: [{ showGridLines: true }],
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   });
 
-  const gradeStats = generateDesignatedChangeStats(departments, employees);
+  const gradeStats = generateDesignatedChangeStats(departments, employees, currentFileName);
   const targetYearR = toReiwa(targetYear);
   const prevYearR = targetYearR - 1;
 
@@ -563,7 +563,7 @@ const addModalLongTenureSheet = (workbook, sheetName, targetYear, employees, dep
 };
 
 // 6-1. 昇任者一覧（■指定職昇任者一覧様式）
-const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, departments) => {
+const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, departments, currentFileName = '') => {
   const sheet = workbook.addWorksheet(sheetName, {
     views: [{ showGridLines: true }],
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
@@ -571,6 +571,8 @@ const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, depa
 
   const { promotionRows } = extractDesignatedPromoLists(employees, departments, targetYear);
   const targetYearR = toReiwa(targetYear);
+  const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
+  const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
   const grayFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
 
   sheet.columns = [
@@ -589,7 +591,7 @@ const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, depa
 
   sheet.getCell('A3').value = '※　格付順に記載して下さい。';
   sheet.mergeCells('D3:G3');
-  sheet.getCell('D3').value = '職種（　　　　　　　　　　）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）';
+  sheet.getCell('D3').value = `職種（${jobText}）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）`;
   sheet.getCell('D3').alignment = { horizontal: 'right', vertical: 'middle' };
   sheet.getRow(3).height = 18;
   sheet.getRow(4).height = 6;
@@ -662,7 +664,7 @@ const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, depa
 };
 
 // 6-2. 昇格者一覧（■指定職昇格者一覧様式）
-const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, departments) => {
+const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, departments, currentFileName = '') => {
   const sheet = workbook.addWorksheet(sheetName, {
     views: [{ showGridLines: true }],
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
@@ -670,6 +672,8 @@ const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, de
 
   const { advancementRows } = extractDesignatedPromoLists(employees, departments, targetYear);
   const targetYearR = toReiwa(targetYear);
+  const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
+  const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
   const grayFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
 
   sheet.columns = [
@@ -688,7 +692,7 @@ const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, de
 
   sheet.getCell('A3').value = '※　格付順に記載して下さい。';
   sheet.mergeCells('F3:G3');
-  sheet.getCell('F3').value = '職種（　　　　　　　　　　）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）';
+  sheet.getCell('F3').value = `職種（${jobText}）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）`;
   sheet.getCell('F3').alignment = { horizontal: 'right', vertical: 'middle' };
   sheet.getRow(3).height = 18;
   sheet.getRow(4).height = 6;
@@ -835,10 +839,10 @@ export const exportModalExcel = async (fileName, targetYear, employees, departme
   const data = analyzeChainTransfers(employees, departments, targetYear);
   const { chains, movesByToPost, movesByFromPost, moves, retentions } = data;
 
-  addModalDesignatedChangeSheet(workbook, '指定職の増減', targetYear, departments, employees);
+  addModalDesignatedChangeSheet(workbook, '指定職の増減', targetYear, departments, employees, fileName);
   addModalDesignatedSheet(workbook, '指定職人事異動', targetYear, moves, retentions, movesByToPost, fileName, departments, employees);
-  addModalPromotionSheet(workbook, '昇任者一覧', targetYear, employees, departments);
-  addModalAdvancementSheet(workbook, '昇格者一覧', targetYear, employees, departments);
+  addModalPromotionSheet(workbook, '昇任者一覧', targetYear, employees, departments, fileName);
+  addModalAdvancementSheet(workbook, '昇格者一覧', targetYear, employees, departments, fileName);
   addModalListSheet(workbook, '異動案リスト', targetYear, moves, movesByToPost, departments, retentions, employees);
   
   const deptMap = {};

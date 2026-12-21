@@ -1,4 +1,5 @@
-import { buildDeptMap, formatOfficialPostLabel, isTempRemark } from './helpers.js';
+import { buildDeptMap, formatOfficialPostLabel, isTempRemark, resolveOfficialTitle } from './helpers.js';
+import { inferOwnJobName, toShortJobName } from './designatedTransferUtils.js';
 
 export const DESIGNATED_GRADE_CATEGORIES = [
   '部長級',
@@ -123,7 +124,8 @@ const pairSlotEmployees = (currList = [], nextList = [], preferTitleMatch = fals
   return pairs;
 };
 
-export const generateDesignatedChangeStats = (departments = [], employees = []) => {
+export const generateDesignatedChangeStats = (departments = [], employees = [], currentFileName = '') => {
+  const ownJob = inferOwnJobName(currentFileName);
   const activeEmps = (employees || []).filter(e => !e.isArchived);
   const { deptMap } = buildDeptMap(departments, activeEmps);
 
@@ -153,8 +155,8 @@ export const generateDesignatedChangeStats = (departments = [], employees = []) 
     const currExclude = currEmp ? String(currEmp.currentExclude || '').trim() : '';
     const nextExclude = nextEmp ? String(nextEmp.nextExclude || '').trim() : '';
 
-    const currTitle = (currEmp?.currentTitle || defaultCurrPostName || '').trim();
-    const nextTitle = (nextEmp?.nextTitle || defaultNextPostName || '').trim();
+    const currTitle = resolveOfficialTitle(currEmp?.currentTitle, defaultCurrPostName);
+    const nextTitle = resolveOfficialTitle(nextEmp?.nextTitle, defaultNextPostName);
 
     const currPostLabel = formatOfficialPostLabel(currDeptName, currGroupName, currTitle);
     const nextPostLabel = formatOfficialPostLabel(nextDeptName, nextGroupName, nextTitle);
@@ -178,7 +180,8 @@ export const generateDesignatedChangeStats = (departments = [], employees = []) 
     if (currCat && !nextCat) {
       let label = currPostLabel;
       if (nextExclude) {
-        label += `\n（職種変更　→　${nextExclude}）`;
+        const toJob = toShortJobName(nextExclude);
+        label += ownJob ? `\n（職種変更　${ownJob}→${toJob}）` : `\n（職種変更　→　${toJob}）`;
       }
       statsMap[currCat].abolishedItems.push({
         postLabel: label,
@@ -190,7 +193,8 @@ export const generateDesignatedChangeStats = (departments = [], employees = []) 
     if (!currCat && nextCat) {
       let label = nextPostLabel;
       if (currExclude) {
-        label += `\n（職種変更　${currExclude}　→）`;
+        const fromJob = toShortJobName(currExclude);
+        label += ownJob ? `\n（職種変更　${fromJob}→${ownJob}）` : `\n（職種変更　${fromJob}　→）`;
       }
       statsMap[nextCat].createdItems.push({
         postLabel: label,
