@@ -682,6 +682,52 @@ const addModalLongTenureSheet = (workbook, sheetName, targetYear, employees, dep
   ];
 };
 
+const writePromoFormatTable = (sheet, headerRowIndex, headers, rows, mapRowValues, leftAlignedCols, dataRowHeight, minSlots, grayFill) => {
+  sheet.getRow(headerRowIndex).height = 30;
+  headers.forEach((h, idx) => {
+    const cell = sheet.getCell(headerRowIndex, idx + 1);
+    cell.value = h;
+    cell.font = { bold: true };
+    cell.fill = grayFill;
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'medium' },
+      bottom: { style: 'medium' },
+      left: { style: idx === 0 ? 'medium' : 'thin' },
+      right: { style: idx === 6 ? 'medium' : 'thin' }
+    };
+  });
+
+  const totalSlots = Math.max(rows.length, minSlots);
+  for (let i = 0; i < totalSlots; i++) {
+    const rIdx = headerRowIndex + 1 + i;
+    const rowData = rows[i];
+    const row = sheet.getRow(rIdx);
+    row.height = dataRowHeight;
+
+    const vals = rowData ? mapRowValues(rowData) : ['', '', '', '', '', '', ''];
+
+    vals.forEach((val, cIdx) => {
+      const colNumber = cIdx + 1;
+      const cell = sheet.getCell(rIdx, colNumber);
+      cell.value = val;
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: leftAlignedCols.includes(colNumber) ? 'left' : 'center',
+        wrapText: true
+      };
+      cell.border = {
+        top: { style: 'thin' },
+        bottom: { style: i === totalSlots - 1 ? 'medium' : 'thin' },
+        left: { style: colNumber === 1 ? 'medium' : 'thin' },
+        right: { style: colNumber === 7 ? 'medium' : 'thin' }
+      };
+    });
+  }
+
+  return totalSlots;
+};
+
 // 6-1. 昇任者一覧（■指定職昇任者一覧様式）
 const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, departments, currentFileName = '') => {
   const sheet = workbook.addWorksheet(sheetName, {
@@ -689,7 +735,7 @@ const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, depa
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   });
 
-  const { promotionRows } = extractDesignatedPromoLists(employees, departments, targetYear);
+  const { promotionRows, nonDesignatedPromotionRows } = extractDesignatedPromoLists(employees, departments, targetYear);
   const targetYearR = toReiwa(targetYear);
   const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
   const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
@@ -725,49 +771,8 @@ const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, depa
     '現格付\n年数',
     '理　　　　　　由'
   ];
-  sheet.getRow(5).height = 30;
-  headers.forEach((h, idx) => {
-    const cell = sheet.getCell(5, idx + 1);
-    cell.value = h;
-    cell.font = { bold: true };
-    cell.fill = grayFill;
-    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-    cell.border = {
-      top: { style: 'medium' },
-      bottom: { style: 'medium' },
-      left: { style: idx === 0 ? 'medium' : 'thin' },
-      right: { style: idx === 6 ? 'medium' : 'thin' }
-    };
-  });
-
-  const totalSlots = Math.max(promotionRows.length, 8);
-  for (let i = 0; i < totalSlots; i++) {
-    const rIdx = 6 + i;
-    const rowData = promotionRows[i];
-    const row = sheet.getRow(rIdx);
-    row.height = 30.75;
-
-    const vals = rowData
-      ? [rowData.gradeLabel, rowData.name, rowData.oldPost, rowData.newPost, rowData.age, rowData.gradeYears, '']
-      : ['', '', '', '', '', '', ''];
-
-    vals.forEach((val, cIdx) => {
-      const colNumber = cIdx + 1;
-      const cell = sheet.getCell(rIdx, colNumber);
-      cell.value = val;
-      cell.alignment = {
-        vertical: 'middle',
-        horizontal: [3, 4, 7].includes(colNumber) ? 'left' : 'center',
-        wrapText: true
-      };
-      cell.border = {
-        top: { style: 'thin' },
-        bottom: { style: i === totalSlots - 1 ? 'medium' : 'thin' },
-        left: { style: colNumber === 1 ? 'medium' : 'thin' },
-        right: { style: colNumber === 7 ? 'medium' : 'thin' }
-      };
-    });
-  }
+  const mapRowValues = (rowData) => [rowData.gradeLabel, rowData.name, rowData.oldPost, rowData.newPost, rowData.age, rowData.gradeYears, ''];
+  const totalSlots = writePromoFormatTable(sheet, 5, headers, promotionRows, mapRowValues, [3, 4, 7], 30.75, 8, grayFill);
 
   const noteStartRow = 6 + totalSlots + 1;
   const notesLines = [
@@ -781,6 +786,14 @@ const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, depa
     sheet.getCell(r, 1).font = { size: 9.5 };
     sheet.getRow(r).height = 17;
   });
+
+  if (nonDesignatedPromotionRows.length > 0) {
+    const refTitleRow = noteStartRow + notesLines.length + 1;
+    sheet.getCell(refTitleRow, 1).value = '【参考】昇任者一覧（指定職以外）';
+    sheet.getCell(refTitleRow, 1).font = { bold: true, size: 11 };
+    sheet.getRow(refTitleRow).height = 22;
+    writePromoFormatTable(sheet, refTitleRow + 1, headers, nonDesignatedPromotionRows, mapRowValues, [3, 4, 7], 30.75, 0, grayFill);
+  }
 };
 
 // 6-2. 昇格者一覧（■指定職昇格者一覧様式）
@@ -790,7 +803,7 @@ const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, de
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   });
 
-  const { advancementRows } = extractDesignatedPromoLists(employees, departments, targetYear);
+  const { advancementRows, nonDesignatedAdvancementRows } = extractDesignatedPromoLists(employees, departments, targetYear);
   const targetYearR = toReiwa(targetYear);
   const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
   const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
@@ -826,49 +839,8 @@ const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, de
     '新所属名及び職名',
     '理　　由'
   ];
-  sheet.getRow(5).height = 30;
-  headers.forEach((h, idx) => {
-    const cell = sheet.getCell(5, idx + 1);
-    cell.value = h;
-    cell.font = { bold: true };
-    cell.fill = grayFill;
-    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-    cell.border = {
-      top: { style: 'medium' },
-      bottom: { style: 'medium' },
-      left: { style: idx === 0 ? 'medium' : 'thin' },
-      right: { style: idx === 6 ? 'medium' : 'thin' }
-    };
-  });
-
-  const totalSlots = Math.max(advancementRows.length, 8);
-  for (let i = 0; i < totalSlots; i++) {
-    const rIdx = 6 + i;
-    const rowData = advancementRows[i];
-    const row = sheet.getRow(rIdx);
-    row.height = 31.5;
-
-    const vals = rowData
-      ? [rowData.gradeLabel, rowData.name, rowData.age, rowData.oldPost, rowData.titleYears, rowData.newPost, '']
-      : ['', '', '', '', '', '', ''];
-
-    vals.forEach((val, cIdx) => {
-      const colNumber = cIdx + 1;
-      const cell = sheet.getCell(rIdx, colNumber);
-      cell.value = val;
-      cell.alignment = {
-        vertical: 'middle',
-        horizontal: [4, 6, 7].includes(colNumber) ? 'left' : 'center',
-        wrapText: true
-      };
-      cell.border = {
-        top: { style: 'thin' },
-        bottom: { style: i === totalSlots - 1 ? 'medium' : 'thin' },
-        left: { style: colNumber === 1 ? 'medium' : 'thin' },
-        right: { style: colNumber === 7 ? 'medium' : 'thin' }
-      };
-    });
-  }
+  const mapRowValues = (rowData) => [rowData.gradeLabel, rowData.name, rowData.age, rowData.oldPost, rowData.titleYears, rowData.newPost, ''];
+  const totalSlots = writePromoFormatTable(sheet, 5, headers, advancementRows, mapRowValues, [4, 6, 7], 31.5, 8, grayFill);
 
   const noteStartRow = 6 + totalSlots + 1;
   const notesLines = [
@@ -887,6 +859,14 @@ const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, de
     sheet.getCell(r, col).font = { size: 9.5 };
     sheet.getRow(r).height = 17;
   });
+
+  if (nonDesignatedAdvancementRows.length > 0) {
+    const refTitleRow = noteStartRow + notesLines.length + 1;
+    sheet.getCell(refTitleRow, 1).value = '【参考】昇格者一覧（指定職以外）';
+    sheet.getCell(refTitleRow, 1).font = { bold: true, size: 11 };
+    sheet.getRow(refTitleRow).height = 22;
+    writePromoFormatTable(sheet, refTitleRow + 1, headers, nonDesignatedAdvancementRows, mapRowValues, [4, 6, 7], 31.5, 0, grayFill);
+  }
 };
 
 // 7. つなぎ表 (List style, max 4 chain links)

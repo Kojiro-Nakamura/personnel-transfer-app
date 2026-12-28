@@ -962,10 +962,44 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
   };
 
   const renderPromotionTable = () => {
-    const { promotionRows } = extractDesignatedPromoLists(employees, departments, targetYear);
+    const { promotionRows, nonDesignatedPromotionRows } = extractDesignatedPromoLists(employees, departments, targetYear);
     const targetYearR = toReiwa(targetYear);
     const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
     const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
+
+    const renderTable = (rows, emptyText = '') => (
+      <div className="max-w-[1250px] mx-auto border-2 border-black">
+        <table className="w-full text-left border-collapse bg-white">
+          <thead className="sticky top-0 z-10 whitespace-nowrap">
+            <tr>
+              <th className="border border-black p-2 font-bold w-[8%] text-center bg-gray-50 shadow-sm leading-tight">昇任後<br/>格付</th>
+              <th className="border border-black p-2 font-bold w-[13%] text-center bg-gray-50 shadow-sm">氏　　名</th>
+              <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">旧所属名及び職名</th>
+              <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">新所属名及び職名</th>
+              <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm leading-tight">R{targetYearR}.4<br/>年齢</th>
+              <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm leading-tight">現格付<br/>年数</th>
+              <th className="border border-black p-2 font-bold w-[23%] text-center bg-gray-50 shadow-sm">理　　　　　　由</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, idx) => (
+              <tr key={idx} className="hover:bg-gray-50 border-b border-black print-break-inside-avoid">
+                <td className="border-r border-black p-2 text-center align-middle">{row.gradeLabel}</td>
+                <td className="border-r border-black p-2 text-center align-middle">{row.name}</td>
+                <td className="border-r border-black p-2 align-middle">{row.oldPost}</td>
+                <td className="border-r border-black p-2 align-middle">{row.newPost}</td>
+                <td className="border-r border-black p-2 text-center align-middle">{row.age}</td>
+                <td className="border-r border-black p-2 text-center align-middle">{row.gradeYears}</td>
+                <td className="p-2 bg-yellow-50/20 align-top text-xs min-h-[3.5rem] h-12"></td>
+              </tr>
+            ))}
+            {rows.length === 0 && emptyText && (
+              <tr><td colSpan="7" className="text-center p-8 text-gray-500">{emptyText}</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
 
     return (
       <div className="overflow-auto max-h-[75vh] print:max-h-none print:overflow-visible w-full text-sm">
@@ -976,51 +1010,63 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
             <p>職種（{jobText}）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）</p>
           </div>
         </div>
-        <div className="max-w-[1250px] mx-auto border-2 border-black">
-          <table className="w-full text-left border-collapse bg-white">
-            <thead className="sticky top-0 z-10 whitespace-nowrap">
-              <tr>
-                <th className="border border-black p-2 font-bold w-[8%] text-center bg-gray-50 shadow-sm leading-tight">昇任後<br/>格付</th>
-                <th className="border border-black p-2 font-bold w-[13%] text-center bg-gray-50 shadow-sm">氏　　名</th>
-                <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">旧所属名及び職名</th>
-                <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">新所属名及び職名</th>
-                <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm leading-tight">R{targetYearR}.4<br/>年齢</th>
-                <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm leading-tight">現格付<br/>年数</th>
-                <th className="border border-black p-2 font-bold w-[23%] text-center bg-gray-50 shadow-sm">理　　　　　　由</th>
-              </tr>
-            </thead>
-            <tbody>
-              {promotionRows.map((row, idx) => (
-                <tr key={idx} className="hover:bg-gray-50 border-b border-black print-break-inside-avoid">
-                  <td className="border-r border-black p-2 text-center align-middle">{row.gradeLabel}</td>
-                  <td className="border-r border-black p-2 text-center align-middle">{row.name}</td>
-                  <td className="border-r border-black p-2 align-middle">{row.oldPost}</td>
-                  <td className="border-r border-black p-2 align-middle">{row.newPost}</td>
-                  <td className="border-r border-black p-2 text-center align-middle">{row.age}</td>
-                  <td className="border-r border-black p-2 text-center align-middle">{row.gradeYears}</td>
-                  <td className="p-2 bg-yellow-50/20 align-top text-xs min-h-[3.5rem] h-12"></td>
-                </tr>
-              ))}
-              {promotionRows.length === 0 && (
-                <tr><td colSpan="7" className="text-center p-8 text-gray-500">該当する昇任者はいません</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {renderTable(promotionRows, '該当する昇任者はいません')}
         <div className="mt-4 text-xs text-gray-600 space-y-1 max-w-[1250px] mx-auto border p-2.5 bg-gray-50 rounded">
           <p>①　新指定職（補佐級（班長級）以上）の職員のうち、昇任を推薦する者について記載してください。</p>
           <p>②　格付欄は、昇任後の格付（「部長級・次長級・課長級・補佐級」の別）を記載してください。</p>
           <p>③　理由については、これまでの実績・成果を含め詳細に記載願います。</p>
         </div>
+        {nonDesignatedPromotionRows.length > 0 && (
+          <div className="mt-8">
+            <div className="mb-2 text-gray-800 max-w-[1250px] mx-auto">
+              <p className="font-bold text-lg">【参考】昇任者一覧（指定職以外）</p>
+            </div>
+            {renderTable(nonDesignatedPromotionRows)}
+          </div>
+        )}
       </div>
     );
   };
 
   const renderAdvancementTable = () => {
-    const { advancementRows } = extractDesignatedPromoLists(employees, departments, targetYear);
+    const { advancementRows, nonDesignatedAdvancementRows } = extractDesignatedPromoLists(employees, departments, targetYear);
     const targetYearR = toReiwa(targetYear);
     const ownJob = formatJobWithSuffix(inferOwnJobName(currentFileName));
     const jobText = ownJob ? `　${ownJob}　` : '　　　　　　　　　　';
+
+    const renderTable = (rows, emptyText = '') => (
+      <div className="max-w-[1250px] mx-auto border-2 border-black">
+        <table className="w-full text-left border-collapse bg-white">
+          <thead className="sticky top-0 z-10 whitespace-nowrap">
+            <tr>
+              <th className="border border-black p-2 font-bold w-[8%] text-center bg-gray-50 shadow-sm">格付</th>
+              <th className="border border-black p-2 font-bold w-[13%] text-center bg-gray-50 shadow-sm">氏　　名</th>
+              <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm leading-tight">R{targetYearR}.4<br/>年齢</th>
+              <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">旧所属名及び職名</th>
+              <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm">職年数</th>
+              <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">新所属名及び職名</th>
+              <th className="border border-black p-2 font-bold w-[23%] text-center bg-gray-50 shadow-sm">理　　由</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, idx) => (
+              <tr key={idx} className="hover:bg-gray-50 border-b border-black print-break-inside-avoid">
+                <td className="border-r border-black p-2 text-center align-middle">{row.gradeLabel}</td>
+                <td className="border-r border-black p-2 text-center align-middle">{row.name}</td>
+                <td className="border-r border-black p-2 text-center align-middle">{row.age}</td>
+                <td className="border-r border-black p-2 align-middle">{row.oldPost}</td>
+                <td className="border-r border-black p-2 text-center align-middle">{row.titleYears}</td>
+                <td className="border-r border-black p-2 align-middle">{row.newPost}</td>
+                <td className="p-2 bg-yellow-50/20 align-top text-xs min-h-[3.5rem] h-12"></td>
+              </tr>
+            ))}
+            {rows.length === 0 && emptyText && (
+              <tr><td colSpan="7" className="text-center p-8 text-gray-500">{emptyText}</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
 
     return (
       <div className="overflow-auto max-h-[75vh] print:max-h-none print:overflow-visible w-full text-sm">
@@ -1031,37 +1077,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
             <p>職種（{jobText}）　　担当者所属・氏名（　　　　　　　　　　　　　　　　　　　）</p>
           </div>
         </div>
-        <div className="max-w-[1250px] mx-auto border-2 border-black">
-          <table className="w-full text-left border-collapse bg-white">
-            <thead className="sticky top-0 z-10 whitespace-nowrap">
-              <tr>
-                <th className="border border-black p-2 font-bold w-[8%] text-center bg-gray-50 shadow-sm">格付</th>
-                <th className="border border-black p-2 font-bold w-[13%] text-center bg-gray-50 shadow-sm">氏　　名</th>
-                <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm leading-tight">R{targetYearR}.4<br/>年齢</th>
-                <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">旧所属名及び職名</th>
-                <th className="border border-black p-2 font-bold w-[6%] text-center bg-gray-50 shadow-sm">職年数</th>
-                <th className="border border-black p-2 font-bold w-[22%] text-center bg-gray-50 shadow-sm">新所属名及び職名</th>
-                <th className="border border-black p-2 font-bold w-[23%] text-center bg-gray-50 shadow-sm">理　　由</th>
-              </tr>
-            </thead>
-            <tbody>
-              {advancementRows.map((row, idx) => (
-                <tr key={idx} className="hover:bg-gray-50 border-b border-black print-break-inside-avoid">
-                  <td className="border-r border-black p-2 text-center align-middle">{row.gradeLabel}</td>
-                  <td className="border-r border-black p-2 text-center align-middle">{row.name}</td>
-                  <td className="border-r border-black p-2 text-center align-middle">{row.age}</td>
-                  <td className="border-r border-black p-2 align-middle">{row.oldPost}</td>
-                  <td className="border-r border-black p-2 text-center align-middle">{row.titleYears}</td>
-                  <td className="border-r border-black p-2 align-middle">{row.newPost}</td>
-                  <td className="p-2 bg-yellow-50/20 align-top text-xs min-h-[3.5rem] h-12"></td>
-                </tr>
-              ))}
-              {advancementRows.length === 0 && (
-                <tr><td colSpan="7" className="text-center p-8 text-gray-500">該当する昇格者はいません</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {renderTable(advancementRows, '該当する昇格者はいません')}
         <div className="mt-4 text-xs text-gray-600 space-y-1 max-w-[1250px] mx-auto border p-2.5 bg-gray-50 rounded">
           <p>①　新指定職（補佐級（班長級）以上）の職員のうち、昇格を推薦する者について記載してください。</p>
           <p>②　ここでいう「昇格者」とは、同一の格付内で現に任用している職より上位の職へ任用する者をいいます。</p>
@@ -1072,6 +1088,14 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
           <p>④　年齢は令和{targetYearR}年4月1日現在で、職年数は現在（昇格前）の職の年数を記載願います。</p>
           <p>⑤　理由については、これまでの実績・成果を含め詳細に記載願います。</p>
         </div>
+        {nonDesignatedAdvancementRows.length > 0 && (
+          <div className="mt-8">
+            <div className="mb-2 text-gray-800 max-w-[1250px] mx-auto">
+              <p className="font-bold text-lg">【参考】昇格者一覧（指定職以外）</p>
+            </div>
+            {renderTable(nonDesignatedAdvancementRows)}
+          </div>
+        )}
       </div>
     );
   };
