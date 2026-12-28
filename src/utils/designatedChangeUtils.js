@@ -1,13 +1,7 @@
 import { buildDeptMap, formatOfficialPostLabel, isTempRemark, resolveOfficialTitle } from './helpers.js';
-import { inferOwnJobName, toShortJobName } from './designatedTransferUtils.js';
+import { DESIGNATED_GRADE_CATEGORIES, inferOwnJobName, toShortJobName } from './designatedTransferUtils.js';
 
-export const DESIGNATED_GRADE_CATEGORIES = [
-  '部長級',
-  '次長級',
-  '所属長級',
-  '課長級',
-  '班長級'
-];
+export { DESIGNATED_GRADE_CATEGORIES };
 
 export const getDesignatedGradeCategory = (emp, isNext) => {
   if (!emp || emp.isArchived) return null;

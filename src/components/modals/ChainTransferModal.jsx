@@ -4,7 +4,7 @@ import { analyzeChainTransfers, getReason, toReiwa, chunkArray } from '../../uti
 import { generateReasonStats } from '../../utils/reasonUtils.js';
 import { generateDesignatedChangeStats } from '../../utils/designatedChangeUtils.js';
 import { extractDesignatedPromoLists } from '../../utils/promotionUtils.js';
-import { buildDesignatedTransferRows, inferOwnJobName, formatJobWithSuffix } from '../../utils/designatedTransferUtils.js';
+import { buildDesignatedTransferRows, groupDesignatedTransferRowsByGrade, inferOfficialJobCategory, inferOwnJobName, formatJobWithSuffix } from '../../utils/designatedTransferUtils.js';
 import { getEmpCurrentYears, getFormattedNameWithPrefix, buildDeptMap, traverseOrgTree } from '../../utils/helpers.js';
 
 const COLORS = {
@@ -481,7 +481,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
   };
 
   const renderDesignatedTable = () => {
-    let desigRows = buildDesignatedTransferRows({
+    const desigRows = buildDesignatedTransferRows({
       moves,
       retentions,
       movesByToPost,
@@ -491,7 +491,8 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
       employees
     });
 
-    desigRows = sortData(desigRows, designatedSortKey, designatedSortOrder);
+    const sections = groupDesignatedTransferRowsByGrade(desigRows);
+    const officialJobCategory = inferOfficialJobCategory(currentFileName);
 
     const targetYearR = toReiwa(targetYear);
     const prevYearR = targetYearR - 1;
@@ -503,11 +504,6 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
       if (designatedSortKey === key) newOrder = designatedSortOrder === 'asc' ? 'desc' : 'asc';
       setDesignatedSortKey(key); setDesignatedSortOrder(newOrder);
     };
-
-    const headerColsTop = [
-      { label: `格付`, key: 'gradeLabel', cls: 'text-center min-w-[60px] bg-gray-50 leading-tight !border-r-[3px]', rowspan: '2' },
-      { label: '所属・職名', key: 'postLabel', cls: 'text-left min-w-[120px] !border-r-[3px]', rowspan: '2' }
-    ];
 
     const headerColsBottom = [
       { label: '氏　名', key: 'predName', cls: 'text-center bg-gray-50' },
@@ -526,62 +522,119 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
     ];
 
     return (
-      <div className="bg-white">
-        <div className="mb-2 flex justify-between items-center no-print">
-          <div className="text-lg font-bold tracking-widest">指定職人事異動様式</div>
-        </div>
-        
-        <div className="overflow-auto border-t-[3px] border-black max-h-[calc(100vh-220px)] print:max-h-none print:overflow-visible">
-          <table className="border-collapse w-full min-w-max bg-white text-black border-b-2 border-black text-[11px]">
-            <thead className="sticky top-0 z-10 bg-white shadow-[0_3px_0_0_black]">
-              <tr>
-                {headerColsTop.map(c => renderTh(c.label, c.key, handleSortClick, true, c.cls, c.rowspan))}
-                <th colSpan="6" className="border-r-[3px] border-b border-black px-1.5 py-1.5 font-normal text-center bg-gray-50">{currentConfigTitle}</th>
-                <th colSpan="7" className="border-r border-b border-black px-1.5 py-1.5 font-normal text-center bg-gray-50">令和{targetYearR}年度配置（案）</th>
-              </tr>
-              <tr>
-                {headerColsBottom.map(c => renderTh(c.label, c.key, handleSortClick, true, c.cls))}
-              </tr>
-            </thead>
-            <tbody>
-              {desigRows.map((r, i) => {
-                const reasonColor = getReasonColorClass(r.predReason);
-                const isPredParenStatus = Boolean(
-                  r.predName &&
-                  r.predName.split('\n').every(line => line.startsWith('（') && line.endsWith('）'))
-                );
-                const predNameClass = isPredParenStatus ? `${COLORS.RETIRING} font-bold text-center` : '';
-                const isParenStatus = r.succName === '（廃止）' || (r.succName.startsWith('（') && r.succName.endsWith('）'));
-                const succNameClass = isParenStatus ? `${COLORS.RETIRING} font-bold text-center` : '';
-                const nextRow = desigRows[i + 1];
-                const isGradeChanged = nextRow && nextRow.gradeLabel !== r.gradeLabel;
-                const borderClass = isGradeChanged ? 'border-b-[3px] border-black' : 'border-b border-gray-400';
-                return (
-                  <tr key={i} className={`${borderClass} hover:bg-gray-50 print-break-inside-avoid`}>
-                    <td className="border-r-[3px] border-black p-1.5 text-center whitespace-nowrap">{r.gradeLabel}</td>
-                    <td className="border-r-[3px] border-black p-1.5 break-words font-bold">{r.postLabel}</td>
-                    <td className={`border-r border-black p-1.5 whitespace-pre-wrap ${predNameClass}`}>{r.predName}</td>
-                    <td className="border-r border-black p-1.5 text-center">{r.predAge}</td>
-                    <td className="border-r border-black p-1.5 text-center">{r.predCurrentYears}</td>
-                    <td className="border-r border-black p-1.5 text-center">{r.predTitleYears}</td>
-                    <td className={`border-r border-black p-1.5 text-center font-bold ${COLORS.RETAINING} bg-[#03AF7A]/10`}>
-                      {r.predGradeYears}
-                    </td>
-                    <td className={`border-r-[3px] border-black p-1.5 text-center font-bold bg-blue-50/50 ${reasonColor}`}>{r.predReason}</td>
-                    <td className={`border-r border-black p-1.5 whitespace-pre-wrap ${succNameClass}`}>{r.succName}</td>
-                    <td className="border-r border-black p-1.5 text-center">{r.succAge}</td>
-                    <td className="border-r border-black p-1.5 text-center">{r.succCurrentYears}</td>
-                    <td className="border-r border-black p-1.5 text-center">{r.succTitleYears}</td>
-                    <td className={`border-r border-black p-1.5 text-center font-bold ${COLORS.RETAINING} bg-[#03AF7A]/10`}>
-                      {r.succGradeYears}
-                    </td>
-                    <td className="border-r border-black p-1.5 break-words">{r.succPostLabel}</td>
-                    <td className={`p-1.5 break-words whitespace-pre-line ${COLORS.RETIRING} font-bold`}>{r.succRemark}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <div className="overflow-auto max-h-[calc(100vh-220px)] print:max-h-none print:overflow-visible w-full text-sm bg-white">
+        <div className="space-y-6 pb-4">
+          <div className="flex justify-between items-baseline">
+            <div className="text-lg font-bold tracking-widest">■指定職人事異動様式</div>
+          </div>
+
+          {sections.map(section => {
+            const sortedSectionRows = sortData(section.rows, designatedSortKey, designatedSortOrder);
+            const rowCount = sortedSectionRows.length > 0 ? sortedSectionRows.length : 3;
+            const rowIndices = Array.from({ length: rowCount }, (_, i) => i);
+
+            return (
+              <div
+                key={section.grade}
+                className="border border-gray-300 rounded p-4 bg-white shadow-xs print:shadow-none print:border-gray-400"
+              >
+                {/* 上部：職種区分と格付 */}
+                <div className="flex flex-wrap justify-between items-end gap-4 mb-2.5">
+                  <div className="flex items-center gap-1.5 text-sm">
+                    <span className="font-bold text-gray-700">職種区分：</span>
+                    <span className="border-2 border-black bg-white px-4 py-1 font-bold text-sm text-center min-w-[8rem]">
+                      {officialJobCategory || '\u00A0'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-sm">
+                    <span className="font-bold text-gray-700">格付：</span>
+                    <span className="border-2 border-black bg-white px-5 py-1 font-bold text-base text-center min-w-[6rem]">
+                      {section.grade}
+                    </span>
+                  </div>
+                </div>
+
+                {/* テーブル */}
+                <div className="overflow-x-auto border-2 border-black">
+                  <table className="border-collapse w-full min-w-max bg-white text-black text-[11px]">
+                    <thead className="bg-white border-b-2 border-black">
+                      <tr>
+                        <th rowSpan="2" className="w-9 min-w-[2.25rem] border-r-[3px] border-b border-black px-1 py-1.5 font-normal text-center bg-gray-50"></th>
+                        {renderTh('所属・職名', 'postLabel', handleSortClick, true, 'text-left min-w-[120px] bg-gray-50 !border-r-[3px]', '2')}
+                        <th colSpan="6" className="border-r-[3px] border-b border-black px-1.5 py-1.5 font-normal text-center bg-gray-50">{currentConfigTitle}</th>
+                        <th colSpan="7" className="border-b border-black px-1.5 py-1.5 font-normal text-center bg-gray-50">令和{targetYearR}年度配置（案）</th>
+                      </tr>
+                      <tr>
+                        {headerColsBottom.map(c => renderTh(c.label, c.key, handleSortClick, true, c.cls))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rowIndices.map(idx => {
+                        const r = sortedSectionRows[idx];
+                        const isLastRow = idx === rowCount - 1;
+                        const borderClass = isLastRow ? '' : 'border-b border-gray-400';
+
+                        if (!r) {
+                          return (
+                            <tr key={idx} className={`${borderClass} h-9 print-break-inside-avoid`}>
+                              <td className="border-r-[3px] border-black p-1.5 text-center text-gray-600">{idx + 1}</td>
+                              <td className="border-r-[3px] border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5 bg-[#03AF7A]/10"></td>
+                              <td className="border-r-[3px] border-black p-1.5 bg-blue-50/50"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="border-r border-black p-1.5 bg-[#03AF7A]/10"></td>
+                              <td className="border-r border-black p-1.5"></td>
+                              <td className="p-1.5"></td>
+                            </tr>
+                          );
+                        }
+
+                        const reasonColor = getReasonColorClass(r.predReason);
+                        const isPredParenStatus = Boolean(
+                          r.predName &&
+                          r.predName.split('\n').every(line => line.startsWith('（') && line.endsWith('）'))
+                        );
+                        const predNameClass = isPredParenStatus ? `${COLORS.RETIRING} font-bold text-center` : '';
+                        const isParenStatus = r.succName === '（廃止）' || (r.succName.startsWith('（') && r.succName.endsWith('）'));
+                        const succNameClass = isParenStatus ? `${COLORS.RETIRING} font-bold text-center` : '';
+
+                        return (
+                          <tr key={idx} className={`${borderClass} hover:bg-gray-50 print-break-inside-avoid`}>
+                            <td className="border-r-[3px] border-black p-1.5 text-center text-gray-600">{idx + 1}</td>
+                            <td className="border-r-[3px] border-black p-1.5 break-words font-bold">{r.postLabel}</td>
+                            <td className={`border-r border-black p-1.5 whitespace-pre-wrap ${predNameClass}`}>{r.predName}</td>
+                            <td className="border-r border-black p-1.5 text-center">{r.predAge}</td>
+                            <td className="border-r border-black p-1.5 text-center">{r.predCurrentYears}</td>
+                            <td className="border-r border-black p-1.5 text-center">{r.predTitleYears}</td>
+                            <td className={`border-r border-black p-1.5 text-center font-bold ${COLORS.RETAINING} bg-[#03AF7A]/10`}>
+                              {r.predGradeYears}
+                            </td>
+                            <td className={`border-r-[3px] border-black p-1.5 text-center font-bold bg-blue-50/50 ${reasonColor}`}>{r.predReason}</td>
+                            <td className={`border-r border-black p-1.5 whitespace-pre-wrap ${succNameClass}`}>{r.succName}</td>
+                            <td className="border-r border-black p-1.5 text-center">{r.succAge}</td>
+                            <td className="border-r border-black p-1.5 text-center">{r.succCurrentYears}</td>
+                            <td className="border-r border-black p-1.5 text-center">{r.succTitleYears}</td>
+                            <td className={`border-r border-black p-1.5 text-center font-bold ${COLORS.RETAINING} bg-[#03AF7A]/10`}>
+                              {r.succGradeYears}
+                            </td>
+                            <td className="border-r border-black p-1.5 break-words">{r.succPostLabel}</td>
+                            <td className={`p-1.5 break-words whitespace-pre-line ${COLORS.RETIRING} font-bold`}>{r.succRemark}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     );

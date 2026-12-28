@@ -4,7 +4,7 @@ import { saveWorkbook } from './exportExcel.js';
 import { addReasonSheet } from './exportReasonSheet.js';
 import { generateDesignatedChangeStats } from './designatedChangeUtils.js';
 import { extractDesignatedPromoLists } from './promotionUtils.js';
-import { buildDesignatedTransferRows, inferOwnJobName, formatJobWithSuffix } from './designatedTransferUtils.js';
+import { buildDesignatedTransferRows, groupDesignatedTransferRowsByGrade, inferOfficialJobCategory, inferOwnJobName, formatJobWithSuffix } from './designatedTransferUtils.js';
 
 const getEmpNo = (emp) => {
   const no = emp?.employeeNumber || emp?.employeeId || emp?.['職員番号'] || emp?.id || '';
@@ -14,7 +14,10 @@ const getEmpNo = (emp) => {
 
 // 1. 指定職人事異動
 const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retentions, movesByToPost, currentFileName = '', departments = [], employees = []) => {
-  const sheet = workbook.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 2 }] });
+  const sheet = workbook.addWorksheet(sheetName, {
+    views: [{ showGridLines: true }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+  });
 
   const desigRows = buildDesignatedTransferRows({
     moves,
@@ -26,21 +29,31 @@ const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retenti
     employees
   });
 
+  const sections = groupDesignatedTransferRowsByGrade(desigRows);
+  const officialJobCategory = inferOfficialJobCategory(currentFileName);
+
   const targetYearR = toReiwa(targetYear);
   const prevYearR = targetYearR - 1;
   const currentConfigTitle = `令和${prevYearR}年度配置（R${prevYearR}.12.1現在）`;
+  const grayFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
 
-  sheet.mergeCells('A1:A2');
-  sheet.getCell('A1').value = `格付`;
-  
-  sheet.mergeCells('B1:B2');
-  sheet.getCell('B1').value = '所属・職名';
-  
-  sheet.mergeCells('C1:H1');
-  sheet.getCell('C1').value = currentConfigTitle;
-  
-  sheet.mergeCells('I1:O1');
-  sheet.getCell('I1').value = `令和${targetYearR}年度配置（案）`;
+  sheet.columns = [
+    { width: 5 },    // A: 通し番号
+    { width: 28 },   // B: 所属・職名
+    { width: 15 },   // C: 氏名（現年度）
+    { width: 7.5 },  // D: 年齢（現年度）
+    { width: 7.5 },  // E: 現所属年数（現年度）
+    { width: 7.5 },  // F: 在職年数（現年度）
+    { width: 7.5 },  // G: 現格付年数（現年度）
+    { width: 10 },   // H: 異動案
+    { width: 15 },   // I: 氏名（来年度）
+    { width: 7.5 },  // J: 年齢（来年度）
+    { width: 7.5 },  // K: 現所属年数（来年度）
+    { width: 7.5 },  // L: 在職年数（来年度）
+    { width: 7.5 },  // M: 現格付年数（来年度）
+    { width: 28 },   // N: 前年度所属・職名
+    { width: 34 }    // O: 備考
+  ];
 
   const headersBottom = [
     '氏　名',
@@ -57,54 +70,161 @@ const addModalDesignatedSheet = (workbook, sheetName, targetYear, moves, retenti
     `R${prevYearR}年度 所属・職名`,
     '備　考'
   ];
-  
-  headersBottom.forEach((h, i) => {
-    sheet.getCell(2, i + 3).value = h;
-  });
 
-  sheet.getRow(1).height = 23.25;
-  sheet.getRow(2).height = 57;
+  // タイトル行
+  sheet.getCell('A1').value = '■指定職人事異動様式';
+  sheet.getCell('A1').font = { bold: true, size: 13 };
+  sheet.getRow(1).height = 26;
 
-  for (let r = 1; r <= 2; r++) {
-    for (let c = 1; c <= 15; c++) {
-      const cell = sheet.getCell(r, c);
-      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-      cell.font = { bold: true };
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
-      
-      let bottomStyle = r === 2 ? 'medium' : 'thin';
-      let rightStyle = [1, 2, 8].includes(c) ? 'medium' : 'thin';
-      
-      cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style: bottomStyle}, right: {style: rightStyle} };
-    }
-  }
+  let curRow = 3;
 
-  desigRows.forEach((r, i) => {
-    const row = sheet.addRow([
-      r.gradeLabel, r.postLabel, r.predName, r.predAge, r.predCurrentYears, r.predTitleYears, r.predGradeYears,
-      r.predReason,
-      r.succName, r.succAge, r.succCurrentYears, r.succTitleYears, r.succGradeYears, r.succPostLabel, r.succRemark
-    ]);
-    
-    const nextRow = desigRows[i + 1];
-    const isGradeChanged = nextRow && nextRow.gradeLabel !== r.gradeLabel;
-    const borderBottomStyle = isGradeChanged ? 'medium' : 'thin';
+  sections.forEach(section => {
+    // 1. 職種区分 / 格付 行
+    const rInfo = curRow;
+    sheet.getRow(rInfo).height = 24;
 
-    row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-      let rightStyle = [1, 2, 8].includes(colNumber) ? 'medium' : 'thin';
-      cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style: borderBottomStyle}, right: {style: rightStyle} };
-      if ([1, 4, 5, 6, 7, 8, 10, 11, 12, 13].includes(colNumber)) {
-        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-      } else {
-        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
-      }
+    const cellJobLbl = sheet.getCell(rInfo, 2);
+    cellJobLbl.value = '職種区分：';
+    cellJobLbl.font = { bold: true };
+    cellJobLbl.alignment = { vertical: 'middle', horizontal: 'right' };
+
+    sheet.mergeCells(rInfo, 3, rInfo, 5);
+    const cellJobVal = sheet.getCell(rInfo, 3);
+    cellJobVal.value = officialJobCategory;
+    cellJobVal.font = { bold: true, size: 11 };
+    cellJobVal.alignment = { vertical: 'middle', horizontal: 'center' };
+    cellJobVal.border = {
+      top: { style: 'medium' },
+      bottom: { style: 'medium' },
+      left: { style: 'medium' },
+      right: { style: 'medium' }
+    };
+
+    const cellGradeLbl = sheet.getCell(rInfo, 8);
+    cellGradeLbl.value = '格付：';
+    cellGradeLbl.font = { bold: true };
+    cellGradeLbl.alignment = { vertical: 'middle', horizontal: 'right' };
+
+    sheet.mergeCells(rInfo, 9, rInfo, 11);
+    const cellGradeVal = sheet.getCell(rInfo, 9);
+    cellGradeVal.value = section.grade;
+    cellGradeVal.font = { bold: true, size: 11 };
+    cellGradeVal.alignment = { vertical: 'middle', horizontal: 'center' };
+    cellGradeVal.border = {
+      top: { style: 'medium' },
+      bottom: { style: 'medium' },
+      left: { style: 'medium' },
+      right: { style: 'medium' }
+    };
+
+    // 2. 余白行
+    const rSpacer = curRow + 1;
+    sheet.getRow(rSpacer).height = 8;
+
+    // 3. テーブルヘッダー行（B〜O列）
+    const rHdr1 = curRow + 2;
+    const rHdr2 = curRow + 3;
+    sheet.getRow(rHdr1).height = 23.25;
+    sheet.getRow(rHdr2).height = 57;
+
+    sheet.mergeCells(rHdr1, 2, rHdr2, 2);
+    sheet.getCell(rHdr1, 2).value = '所属・職名';
+
+    sheet.mergeCells(rHdr1, 3, rHdr1, 8);
+    sheet.getCell(rHdr1, 3).value = currentConfigTitle;
+
+    sheet.mergeCells(rHdr1, 9, rHdr1, 15);
+    sheet.getCell(rHdr1, 9).value = `令和${targetYearR}年度配置（案）`;
+
+    headersBottom.forEach((h, i) => {
+      sheet.getCell(rHdr2, i + 3).value = h;
     });
-  });
 
-  sheet.columns = [
-    { width: 10 }, { width: 26 }, { width: 15 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 },
-    { width: 10 }, { width: 15 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 8 }, { width: 26 }, { width: 26 }
-  ];
+    // 結合ヘッダーのスタイル（ExcelJSは結合先セルへmasterのスタイルを複製するためmasterへ外枠を直接設定）
+    const styleHeaderCell = (cell, fontSize, border) => {
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      cell.fill = grayFill;
+      cell.font = { bold: true, size: fontSize };
+      cell.border = border;
+    };
+
+    styleHeaderCell(sheet.getCell(rHdr1, 2), 10, {
+      top: { style: 'medium' },
+      bottom: { style: 'double' },
+      left: { style: 'medium' },
+      right: { style: 'medium' }
+    });
+    styleHeaderCell(sheet.getCell(rHdr1, 3), 10, {
+      top: { style: 'medium' },
+      bottom: { style: 'thin' },
+      left: { style: 'medium' },
+      right: { style: 'medium' }
+    });
+    styleHeaderCell(sheet.getCell(rHdr1, 9), 10, {
+      top: { style: 'medium' },
+      bottom: { style: 'thin' },
+      left: { style: 'medium' },
+      right: { style: 'medium' }
+    });
+
+    for (let c = 3; c <= 15; c++) {
+      styleHeaderCell(
+        sheet.getCell(rHdr2, c),
+        [5, 6, 7, 11, 12, 13].includes(c) ? 9 : 10,
+        {
+          top: { style: 'thin' },
+          bottom: { style: 'double' },
+          left: { style: [3, 9].includes(c) ? 'medium' : 'thin' },
+          right: { style: [8, 15].includes(c) ? 'medium' : 'thin' }
+        }
+      );
+    }
+
+    // 4. 明細行
+    const rDataStart = curRow + 4;
+    const rowCount = section.rows.length > 0 ? section.rows.length : 3;
+
+    for (let idx = 0; idx < rowCount; idx++) {
+      const r = rDataStart + idx;
+      const item = section.rows[idx] || null;
+
+      const noCell = sheet.getCell(r, 1);
+      noCell.value = idx + 1;
+      noCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+      const values = item ? [
+        item.postLabel, item.predName, item.predAge, item.predCurrentYears, item.predTitleYears, item.predGradeYears,
+        item.predReason,
+        item.succName, item.succAge, item.succCurrentYears, item.succTitleYears, item.succGradeYears, item.succPostLabel, item.succRemark
+      ] : Array(14).fill('');
+
+      values.forEach((val, vIdx) => {
+        const c = vIdx + 2;
+        const cell = sheet.getCell(r, c);
+        cell.value = val;
+        cell.border = {
+          top: { style: idx === 0 ? 'double' : 'thin' },
+          bottom: { style: idx === rowCount - 1 ? 'medium' : 'thin' },
+          left: { style: [2, 3, 9].includes(c) ? 'medium' : 'thin' },
+          right: { style: [2, 8, 15].includes(c) ? 'medium' : 'thin' }
+        };
+        if ([4, 5, 6, 7, 8, 10, 11, 12, 13].includes(c)) {
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        } else {
+          cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        }
+      });
+
+      const maxLines = item ? Math.max(
+        1,
+        ...[item.postLabel, item.predName, item.succName, item.succPostLabel, item.succRemark]
+          .map(v => String(v ?? '').split('\n').length)
+      ) : 1;
+      sheet.getRow(r).height = Math.max(31.5, maxLines * 15);
+    }
+
+    curRow = rDataStart + rowCount + 1;
+  });
 };
 
 // 1-2. 指定職の増減

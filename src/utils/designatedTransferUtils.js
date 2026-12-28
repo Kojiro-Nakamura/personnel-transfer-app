@@ -16,6 +16,28 @@ import {
   traverseOrgTree
 } from './helpers.js';
 
+export const DESIGNATED_GRADE_CATEGORIES = [
+  '部長級',
+  '次長級',
+  '所属長級',
+  '課長級',
+  '班長級'
+];
+
+const OFFICIAL_JOB_CATEGORY_LIST = [
+  '01教官', '02無線', '03文書専門員', '04情報', '05獣医師（衛生）',
+  '06化学', '07社会福祉', '08精神保健', '09医師', '10保健師',
+  '11専任教員', '12看護師', '13作業療法', '14栄養士', '15診療放射線',
+  '16臨床検査技師', '17歯科医師', '18歯科衛生士', '19薬剤師', '20計量技師',
+  '21工業技術', '22電気職', '23機械技師', '24職業指導', '25農学',
+  '26農業工学', '27獣医師（畜産）', '28林学', '29水産', '30船舶',
+  '31土木', '32建築', '33ジオパーク'
+];
+
+const OFFICIAL_JOB_CATEGORY_MAP = Object.fromEntries(
+  OFFICIAL_JOB_CATEGORY_LIST.map(entry => [entry.replace(/^\d+/, '').replace(/職$/, ''), entry])
+);
+
 const OFFICIAL_JOB_TYPES = [
   '獣医師（衛生）', '獣医師（畜産）', '臨床検査技師', '診療放射線', '歯科衛生士',
   '文書専門員', '精神保健', '社会福祉', '専任教員', '作業療法', '歯科医師',
@@ -31,6 +53,11 @@ export const inferOwnJobName = (fileName = '') => {
     if (s.includes(base)) return base;
   }
   return '';
+};
+
+export const inferOfficialJobCategory = (fileName = '') => {
+  const base = inferOwnJobName(fileName);
+  return base ? (OFFICIAL_JOB_CATEGORY_MAP[base] || '') : '';
 };
 
 export const formatJobWithSuffix = (jobStr) => {
@@ -706,4 +733,29 @@ export const buildDesignatedTransferRows = ({
   });
 
   return wrappedRows.map(item => item.data);
+};
+
+export const groupDesignatedTransferRowsByGrade = (rows = []) => {
+  const sectionMap = new Map(DESIGNATED_GRADE_CATEGORIES.map(grade => [grade, []]));
+  const extraRows = [];
+
+  (rows || []).forEach(row => {
+    const grade = row?.gradeLabel;
+    if (sectionMap.has(grade)) {
+      sectionMap.get(grade).push(row);
+    } else {
+      extraRows.push(row);
+    }
+  });
+
+  const sections = DESIGNATED_GRADE_CATEGORIES.map(grade => ({
+    grade,
+    rows: sectionMap.get(grade)
+  }));
+
+  if (extraRows.length > 0) {
+    sections.push({ grade: 'その他', rows: extraRows });
+  }
+
+  return sections;
 };
