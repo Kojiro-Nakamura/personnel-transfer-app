@@ -200,9 +200,20 @@ export function AppProvider({ children }) {
     setContextMenu(null);
   }, []);
 
+  const setSelectedEmp = history.setSelectedEmp;
+  const selectedEmpId = history.selectedEmp?.id;
+
   const openModal = useCallback((type, data = null) => {
+    const keepSelection =
+      type === 'titleChangeConfirm' ||
+      type === 'note' ||
+      (type === 'emp' && Boolean(data?.id) && selectedEmpId === data.id);
+    if (!keepSelection) {
+      setSelectedEmp(null);
+      setPickingActionMode('assign');
+    }
     setModals(prev => ({ ...prev, [type]: { isOpen: true, data } }));
-  }, []);
+  }, [setSelectedEmp, selectedEmpId]);
   
   const closeModal = useCallback((type) => {
     setModals(prev => ({ ...prev, [type]: { isOpen: false, data: null } }));
@@ -572,6 +583,7 @@ export function AppProvider({ children }) {
           history.setCurrentFileName(fileName);
         }
         history.markSaved();
+        history.setSelectedEmp(null);
         setPickingActionMode('assign');
       } 
     } catch(err) { 

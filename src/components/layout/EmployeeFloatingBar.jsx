@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Users, Edit2 } from 'lucide-react';
 import { useApp, useHoveredEmpId } from '../../contexts/AppContext.jsx';
-import { cx, getRemarkBgClass, calculateAge } from '../../utils/helpers.js';
+import { cx, isPromotedGrade, getPromotedBgClass, getRemarkBgClass, isTempRemark, calculateAge } from '../../utils/helpers.js';
+import { EmployeeInfoBadge } from '../ui/CommonUI.jsx';
 
 export const EmployeeFloatingBar = () => {
   const {
@@ -18,11 +19,14 @@ export const EmployeeFloatingBar = () => {
   } = useApp();
   const hoveredEmpId = useHoveredEmpId();
 
-  const hasBlockingOverlay = Boolean(contextMenu) || Object.entries(modals || {}).some(
+  const hasBlockingModal = Object.entries(modals || {}).some(
     ([key, m]) => key !== 'recruitmentSim' && Boolean(m?.isOpen)
   );
+  const hasBlockingOverlay = Boolean(contextMenu) || hasBlockingModal;
 
-  const selEmp = selectedEmp ? employees.find(e => e.id === selectedEmp.id) || null : null;
+  const selEmp = (!hasBlockingModal && selectedEmp)
+    ? (employees.find(e => e.id === selectedEmp.id) || null)
+    : null;
   const rawHoveredEmp = (!selEmp && !hasBlockingOverlay && hoveredEmpId)
     ? (employees.find(e => e.id === hoveredEmpId) || null)
     : null;
@@ -89,9 +93,27 @@ export const EmployeeFloatingBar = () => {
   const dispAge = calculateAge(displayEmp.birthDate, targetYear - 1);
 
   const nextYs = displayEmp.nextYears;
-  const nextSk = (displayEmp.nextSkills || []).join('＋');
+  const nextSk = (displayEmp.nextSkills || []).join('、');
   const nextYd = nextSk ? `${nextYs}年(${nextSk})` : `${nextYs}年`;
   const nextAge = calculateAge(displayEmp.birthDate, targetYear);
+
+  const isCurrUnassigned = !displayEmp.currentDeptId || displayEmp.currentDeptId === 'unassigned';
+  const isNextRetired = displayEmp.departmentId === 'retired';
+  const isNextUnassigned = !displayEmp.departmentId || displayEmp.departmentId === 'unassigned';
+  const hasNextAssignment = !isNextRetired && !isNextUnassigned;
+
+  const currYd = (isCurrUnassigned && !ys && !sk) ? '' : yd;
+
+  const currNoteText = displayEmp.currentEmploymentType || '';
+  const currRemarkBg = getRemarkBgClass(currNoteText);
+  const isCurrTemp = isTempRemark(currNoteText);
+
+  const nextNoteText = displayEmp.nextEmploymentType || '';
+  const nextRemarkBg = getRemarkBgClass(nextNoteText);
+  const isNextTemp = isTempRemark(nextNoteText);
+
+  const isPromoted = hasNextAssignment && isPromotedGrade(displayEmp.currentGrade, displayEmp.nextGrade);
+  const promoBg = isPromoted ? getPromotedBgClass(displayEmp.nextGrade) : '';
 
   const getAssignStr = (dId, gId, isNext) => {
     if (dId === 'retired') return '退職';
@@ -135,7 +157,7 @@ export const EmployeeFloatingBar = () => {
         isSelectedMode ? "floating-bar-expanded" : "floating-bar-preview"
       )}
     >
-      <div className="w-[min(820px,calc(95vw-52px))] flex flex-col">
+      <div className="w-[min(980px,calc(95vw-48px))] flex flex-col">
         <div
           className={cx("floating-bar-header-grid", isSelectedMode && "is-open")}
           aria-hidden={!isSelectedMode}
@@ -207,49 +229,121 @@ export const EmployeeFloatingBar = () => {
 
         <div
           data-floating-card="true"
-          className="bg-white text-slate-900 rounded-[4px] px-3 py-2 flex flex-col gap-1 shadow-inner text-[11px]"
+          className="bg-white text-black rounded-[4px] overflow-hidden flex flex-col shadow-inner font-sans border border-slate-300"
         >
-          <div className="flex items-center gap-3 font-bold text-sm text-[#065084] border-b pb-1 mb-1 border-slate-200">
-            <span className="truncate flex-1" title={displayEmp.name}>{displayEmp.name}</span>
-          </div>
-          <div className="flex flex-col gap-0.5 text-slate-700">
-            <div className="flex gap-2 items-center">
-              <span className="w-10 shrink-0 font-bold">今年度:</span>
-              <span className="flex-1 truncate" title={`${currDeptStr}`}>{currDeptStr}</span>
-              <span className="w-24 shrink-0 truncate" title={displayEmp.currentTitle || '未定'}>{displayEmp.currentTitle || '未定'}</span>
-              <span className="w-28 shrink-0 truncate" title={displayEmp.currentGrade || ''}>{displayEmp.currentGrade || ''}</span>
-              <span className={cx("w-20 shrink-0 text-right font-medium", ys >= 3 ? "text-rose-700 bg-rose-100 px-1 rounded" : "")} title={yd}>{yd}</span>
-              <span className="w-10 shrink-0 text-right" title={dispAge !== '' ? `${dispAge}歳` : ''}>{dispAge !== '' ? `${dispAge}歳` : ''}</span>
-              <span className="w-32 shrink-0 truncate ml-1" title={displayEmp.currentEmploymentType || ''}><span className={cx(getRemarkBgClass(displayEmp.currentEmploymentType) ? `${getRemarkBgClass(displayEmp.currentEmploymentType)} text-black px-1 rounded` : "")}>{displayEmp.currentEmploymentType || ''}</span></span>
-            </div>
-            <div className="flex gap-2 items-center text-blue-700">
-              <span className="w-10 shrink-0 font-bold">来年度:</span>
-              <span className="flex-1 truncate" title={`${nextDeptStr}`}>{nextDeptStr}</span>
-              {displayEmp.departmentId === 'retired' ? (
-                <React.Fragment>
-                  <span className="w-24 shrink-0 truncate"></span>
-                  <span className="w-28 shrink-0 truncate"></span>
-                  <span className="w-20 shrink-0 text-right font-medium"></span>
-                  <span className="w-10 shrink-0 text-right" title={nextAge !== '' ? `${nextAge}歳` : ''}>{nextAge !== '' ? `${nextAge}歳` : ''}</span>
-                  <span className="w-32 shrink-0 truncate ml-1"></span>
-                </React.Fragment>
-              ) : (!displayEmp.departmentId || displayEmp.departmentId === 'unassigned') ? (
-                <React.Fragment>
-                  <span className="w-24 shrink-0 truncate"></span>
-                  <span className="w-28 shrink-0 truncate"></span>
-                  <span className="w-20 shrink-0 text-right font-medium"></span>
-                  <span className="w-10 shrink-0 text-right" title={nextAge !== '' ? `${nextAge}歳` : ''}>{nextAge !== '' ? `${nextAge}歳` : ''}</span>
-                  <span className="w-32 shrink-0 truncate ml-1" title={displayEmp.nextEmploymentType || ''}><span className={cx(getRemarkBgClass(displayEmp.nextEmploymentType) ? `${getRemarkBgClass(displayEmp.nextEmploymentType)} text-black px-1 rounded` : "")}>{displayEmp.nextEmploymentType || ''}</span></span>
-                </React.Fragment>
-              ) : (
-                <React.Fragment>
-                  <span className="w-24 shrink-0 truncate" title={displayEmp.nextTitle || '未定'}>{displayEmp.nextTitle || '未定'}</span>
-                  <span className="w-28 shrink-0 truncate" title={displayEmp.nextGrade || ''}>{displayEmp.nextGrade || ''}</span>
-                  <span className={cx("w-20 shrink-0 text-right font-medium", nextYs >= 3 ? "text-rose-700 bg-rose-100 px-1 rounded" : "")} title={nextYd}>{nextYd}</span>
-                  <span className="w-10 shrink-0 text-right" title={nextAge !== '' ? `${nextAge}歳` : ''}>{nextAge !== '' ? `${nextAge}歳` : ''}</span>
-                  <span className="w-32 shrink-0 truncate ml-1" title={displayEmp.nextEmploymentType || ''}><span className={cx(getRemarkBgClass(displayEmp.nextEmploymentType) ? `${getRemarkBgClass(displayEmp.nextEmploymentType)} text-black px-1 rounded` : "")}>{displayEmp.nextEmploymentType || ''}</span></span>
-                </React.Fragment>
+          <div className="bg-white flex items-center gap-2 px-2.5 py-1">
+            <span className="w-11 shrink-0 text-[11px] font-bold text-slate-700">今年度:</span>
+            <span className="flex-[1.2] min-w-[6rem] truncate text-[11px] font-bold border-r border-slate-300 pr-2 text-slate-900" title={currDeptStr}>
+              {currDeptStr}
+            </span>
+            <span className="w-[5.5rem] shrink-0 truncate text-[11px] font-bold text-black" title={displayEmp.currentTitle || ''}>
+              {displayEmp.currentTitle || ''}
+            </span>
+            <div
+              className={cx(
+                "flex-1 min-w-[6.5rem] max-w-[11rem] flex items-center gap-1 text-[14px] font-bold text-black",
+                isCurrTemp && "bg-slate-300 px-1.5 -my-1 py-1 self-stretch"
               )}
+              title={displayEmp.name}
+            >
+              <span className="truncate">{displayEmp.name}</span>
+              <EmployeeInfoBadge emp={displayEmp} />
+            </div>
+            <span className="w-[8.25rem] shrink-0 truncate text-[11px] text-center font-bold text-black" title={displayEmp.currentGrade || ''}>
+              {displayEmp.currentGrade || ''}
+            </span>
+            <span className="w-10 shrink-0 text-[12px] text-right font-bold text-black" title={dispAge !== '' ? `${dispAge}歳` : ''}>
+              {dispAge !== '' ? `${dispAge}歳` : ''}
+            </span>
+            <span
+              className={cx(
+                "w-[5.5rem] shrink-0 text-[12px] text-right font-bold truncate text-black",
+                currYd && ys >= 3 && "bg-rose-300 px-1 rounded"
+              )}
+              title={currYd}
+            >
+              {currYd}
+            </span>
+            <div
+              className={cx(
+                "w-[7.5rem] shrink-0 text-[11px] text-black font-bold text-left ml-1 flex items-center",
+                isCurrTemp && "bg-slate-300 px-1.5 -my-1 py-1 self-stretch"
+              )}
+              title={currNoteText}
+            >
+              <span className={cx("truncate max-w-full inline-block", (!isCurrTemp && currRemarkBg) ? `${currRemarkBg} px-1 rounded` : "w-full block")}>
+                {currNoteText}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-slate-50 border-t border-slate-300 flex items-center gap-2 px-2.5 py-1">
+            <span className="w-11 shrink-0 text-[11px] font-bold text-[#065084]">来年度:</span>
+            <span
+              className={cx(
+                "flex-[1.2] min-w-[6rem] truncate text-[11px] font-bold border-r border-slate-300 pr-2",
+                isNextRetired ? "text-slate-700" : isNextUnassigned ? "text-orange-700" : "text-[#065084]"
+              )}
+              title={nextDeptStr}
+            >
+              {nextDeptStr}
+            </span>
+            <span
+              className={cx(
+                "w-[5.5rem] shrink-0 truncate text-[11px] font-bold text-black",
+                promoBg && `${promoBg} px-1 rounded-sm`
+              )}
+              title={hasNextAssignment ? (displayEmp.nextTitle || '') : ''}
+            >
+              {hasNextAssignment ? (displayEmp.nextTitle || '') : ''}
+            </span>
+            <div
+              className={cx(
+                "flex-1 min-w-[6.5rem] max-w-[11rem] flex items-center gap-1 text-[14px] font-bold text-black",
+                promoBg ? `${promoBg} px-1 rounded-sm` : (!isNextRetired && isNextTemp ? "bg-slate-300 px-1.5 -my-1 py-1 self-stretch" : "")
+              )}
+              title={displayEmp.name}
+            >
+              <span className="truncate">{displayEmp.name}</span>
+              <EmployeeInfoBadge emp={displayEmp} />
+            </div>
+            <span
+              className={cx(
+                "w-[8.25rem] shrink-0 truncate text-[11px] text-center font-bold text-black",
+                promoBg && `${promoBg} px-1 rounded-sm`
+              )}
+              title={hasNextAssignment ? (displayEmp.nextGrade || '') : ''}
+            >
+              {hasNextAssignment ? (displayEmp.nextGrade || '') : ''}
+            </span>
+            <span
+              className={cx(
+                "w-10 shrink-0 text-[12px] text-right font-bold text-black",
+                promoBg && `${promoBg} px-1 rounded-sm`
+              )}
+              title={nextAge !== '' ? `${nextAge}歳` : ''}
+            >
+              {nextAge !== '' ? `${nextAge}歳` : ''}
+            </span>
+            <span
+              className={cx(
+                "w-[5.5rem] shrink-0 text-[12px] text-right font-bold truncate text-black",
+                hasNextAssignment && nextYs >= 3 && "bg-rose-300 px-1 rounded"
+              )}
+              title={hasNextAssignment ? nextYd : ''}
+            >
+              {hasNextAssignment ? nextYd : ''}
+            </span>
+            <div
+              className={cx(
+                "w-[7.5rem] shrink-0 text-[11px] text-black font-bold text-left ml-1 flex items-center",
+                !isNextRetired && isNextTemp && "bg-slate-300 px-1.5 -my-1 py-1 self-stretch"
+              )}
+              title={!isNextRetired ? nextNoteText : ''}
+            >
+              <span className={cx("truncate max-w-full inline-block", (!isNextRetired && !isNextTemp && nextRemarkBg) ? `${nextRemarkBg} px-1 rounded` : "w-full block")}>
+                {!isNextRetired ? nextNoteText : ''}
+              </span>
             </div>
           </div>
         </div>

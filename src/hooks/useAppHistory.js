@@ -152,6 +152,7 @@ export function useAppHistory(initialState) {
     setActivePlanId(newId); 
     setPast([]); 
     setFuture([]); 
+    setSelectedEmp(null);
     setHasUnsavedChanges(true);
   }, [activePlanId, currentPlan.name, employees, departments, notes]);
 
@@ -166,6 +167,7 @@ export function useAppHistory(initialState) {
         setActivePlanId(nx.id); 
         setPast([]); 
         setFuture([]); 
+        setSelectedEmp(null);
       } 
       return n; 
     }); 

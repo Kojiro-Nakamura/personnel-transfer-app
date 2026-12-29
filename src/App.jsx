@@ -71,6 +71,7 @@ export const AppContent = () => {
   );
 
   const handleOpenRecruitmentSim = useCallback(() => {
+    cancelSelection();
     if (modals.recruitmentSim?.isOpen && simWindowRef.current && !simWindowRef.current.closed) {
       simWindowRef.current.focus();
       return;
@@ -78,7 +79,7 @@ export const AppContent = () => {
     const win = window.open('', '_blank', 'width=1440,height=920,left=60,top=40');
     simWindowRef.current = win;
     openModal('recruitmentSim', { targetWindow: win });
-  }, [modals.recruitmentSim?.isOpen, openModal]);
+  }, [cancelSelection, modals.recruitmentSim?.isOpen, openModal]);
 
   const handlePartialImport = async (e) => {
     let file = null;
@@ -346,6 +347,7 @@ export const AppContent = () => {
               <button onClick={redo} disabled={!canRedo} className="p-1.5 bg-white/10 hover:bg-white/20 text-white disabled:bg-white/5 active:scale-95 transition-all disabled:opacity-50 rounded" title="取り消した操作をやり直す"><Redo className="w-3.5 h-3.5"/></button>
             </div>
             <button onClick={() => {
+                cancelSelection();
                 const { fixes } = autoFixEmployees(employees, targetYear, departments);
                 const warnings = validateEmployees(employees, targetYear, departments);
                 if (fixes.length === 0 && warnings.length === 0) {
@@ -371,7 +373,7 @@ export const AppContent = () => {
             <input type="file" accept=".json" className="hidden" ref={partialImportInputRef} onChange={handlePartialImport} />
             <SpecialFunctionsMenu
               onOpenRecruitmentSim={handleOpenRecruitmentSim}
-              onPartialImport={() => partialImportInputRef.current?.click()}
+              onPartialImport={() => { cancelSelection(); partialImportInputRef.current?.click(); }}
               onRollOver={() => openModal('rollOver')}
             />
           </div>
