@@ -14,7 +14,7 @@ export function useAppHistory(initialState) {
   const [future, setFuture] = useState([]);
   const [selectedEmp, setSelectedEmp] = useState(null); 
   const [currentFileName, setCurrentFileName] = useState(initialState.currentFileName || '');
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(Boolean(initialState.hasUnsavedChanges));
   const [storageError, setStorageError] = useState(null);
 
   const markDirty = useCallback(() => setHasUnsavedChanges(true), []);
@@ -29,8 +29,9 @@ export function useAppHistory(initialState) {
     targetYear,
     activePlanId,
     currentFileName,
+    hasUnsavedChanges,
     plans: plans.map(p => p.id === activePlanId ? { ...p, employees, departments, notes } : p)
-  }), [targetYear, activePlanId, plans, employees, departments, notes, currentFileName]);
+  }), [targetYear, activePlanId, plans, employees, departments, notes, currentFileName, hasUnsavedChanges]);
 
   latestPayloadRef.current = storagePayload;
 
@@ -63,7 +64,7 @@ export function useAppHistory(initialState) {
   }, [storagePayload, writeToStorage]);
 
   useEffect(() => {
-    const handlePageHide = () => {
+    const flushPendingSave = () => {
       if (hasPendingSaveRef.current) {
         if (saveTimerRef.current) {
           clearTimeout(saveTimerRef.current);
@@ -72,8 +73,19 @@ export function useAppHistory(initialState) {
         writeToStorage();
       }
     };
-    window.addEventListener('pagehide', handlePageHide);
-    return () => window.removeEventListener('pagehide', handlePageHide);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingSave();
+      }
+    };
+    window.addEventListener('pagehide', flushPendingSave);
+    window.addEventListener('beforeunload', flushPendingSave);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingSave);
+      window.removeEventListener('beforeunload', flushPendingSave);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [writeToStorage]);
 
   const commit = useCallback(() => { 
