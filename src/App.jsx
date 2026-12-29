@@ -2,8 +2,8 @@ import { getSnapshots, deleteSnapshot } from './utils/indexedDB.js';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   AlertTriangle, X, Undo, Redo,
-  FolderOpen, Download, Copy, ZoomIn, ZoomOut, Edit2,
-  ChevronsUp, ChevronsDown, Filter, Table, FileText, DownloadCloud, GitMerge, Maximize, TrendingUp
+  FolderOpen, Copy, ZoomIn, ZoomOut, Edit2,
+  ChevronsUp, ChevronsDown, Filter, Table, FileText, DownloadCloud, GitMerge, Maximize
 } from 'lucide-react';
 import { useApp, AppProvider } from './contexts/AppContext.jsx';
 import { cx, getPromotedBgColorCode, generateGradeSummary, computePlanSummaryStats, getEraFormattedYear } from './utils/helpers.js';
@@ -14,6 +14,7 @@ import { EmployeeModal } from './components/employee/EmployeeComponents.jsx';
 import { DepartmentBlock } from './components/department/DepartmentComponents.jsx';
 import { AppSidebar } from './components/layout/AppSidebar.jsx';
 import { DepartmentJumpMenu } from './components/layout/DepartmentJumpMenu.jsx';
+import { SpecialFunctionsMenu } from './components/layout/SpecialFunctionsMenu.jsx';
 import { EmployeeFloatingBar } from './components/layout/EmployeeFloatingBar.jsx';
 import { NoteEditModal, EmployeeSelectModal, FileSaveModal, FileOpenModal, NameEditModal, DeleteConfirmModal, TitleChangeConfirmModal, BulkEditModal } from './components/modals/Modals.jsx';
 import { ValidationModal } from './components/modals/ValidationModal.jsx';
@@ -354,7 +355,6 @@ export const AppContent = () => {
                 }
             }} className="bg-yellow-500/30 hover:bg-yellow-500/50 border border-yellow-300 text-yellow-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="職員データの矛盾（昇進年度や経過年数など）をチェックする"><AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />矛盾チェック</button>
             <button onClick={() => openModal('chainTransfer')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="玉突き異動表（つなぎ表）を表示する"><GitMerge className="w-3.5 h-3.5 mr-1 shrink-0" />つなぎ表</button>
-            <button onClick={handleOpenRecruitmentSim} className="bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-300 text-indigo-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="現在表示中の案をもとに中長期採用計画・人員構成シミュレーターを別ウィンドウで開く"><TrendingUp className="w-3.5 h-3.5 mr-1 shrink-0" />採用計画</button>
             <button onClick={() => openModal('saveFile', { type: 'org', defaultName: (currentFileName ? currentFileName.replace(/\.json$/i, '') : baseFileName) + filterSuffix, options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }], showCountToggle: true, defaultShowCount: true })} className="bg-emerald-500/30 hover:bg-emerald-500/50 border border-emerald-300 text-emerald-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="現在の人事異動案をファイルとして保存する"><Table className="w-3.5 h-3.5 mr-1 shrink-0" />人事異動案</button>
             <button
               onClick={() => openModal('saveFile', { type: 'json', defaultName: currentFileName ? currentFileName.replace('.json', '') : baseFileName })}
@@ -367,8 +367,13 @@ export const AppContent = () => {
               )}
             </button>
             <button onClick={() => openModal('openFile')} className="bg-slate-400/30 hover:bg-slate-400/50 border border-slate-300 text-slate-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm whitespace-nowrap shrink-0" title="保存したデータを読み込む"><FolderOpen className="w-3.5 h-3.5 mr-1 shrink-0" />開く</button>
+            <div className="w-px h-4 bg-white/25 mx-0.5 shrink-0" aria-hidden="true" />
             <input type="file" accept=".json" className="hidden" ref={partialImportInputRef} onChange={handlePartialImport} />
-            <button onClick={() => partialImportInputRef.current?.click()} className="bg-orange-500/30 hover:bg-orange-500/50 border border-orange-300 text-orange-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm whitespace-nowrap shrink-0" title="他のJSONファイルから「特記事項」「配属希望」「特殊事情」の3項目のみを読み込んで上書きします（氏名・職員番号で突合）"><Download className="w-3.5 h-3.5 mr-1 shrink-0" />一部インポート</button>
+            <SpecialFunctionsMenu
+              onOpenRecruitmentSim={handleOpenRecruitmentSim}
+              onPartialImport={() => partialImportInputRef.current?.click()}
+              onRollOver={() => openModal('rollOver')}
+            />
           </div>
         </div>
         <div className="flex justify-between items-center gap-2 bg-[#3972ac] px-2 pt-2 border-b border-[#2d5f91]">
@@ -431,7 +436,6 @@ export const AppContent = () => {
             <button onClick={() => openModal('dept')} className="bg-sky-500/30 hover:bg-sky-500/50 border border-sky-300 text-sky-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold whitespace-nowrap shrink-0" title="新しい部署を追加する">部署+</button>
             <button onClick={() => openModal('emp')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold whitespace-nowrap shrink-0" title="新しい職員を追加する">職員+</button>
             <button onClick={() => openModal('bulkEdit')} className="bg-amber-500/30 hover:bg-amber-500/50 border border-amber-300 text-amber-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold whitespace-nowrap shrink-0" title="職員データの一括編集やCSVファイルの読み込みを行う">職員一括編集</button>
-            <button onClick={() => openModal('rollOver')} className="bg-rose-500/40 hover:bg-rose-500/60 border border-rose-300 text-rose-50 active:scale-95 transition-all px-3 py-1 rounded text-xs font-bold ml-1 2xl:ml-2 whitespace-nowrap shrink-0" title="来年度の配置を今年度に確定し、新しい年度へ移行する">次年度移行</button>
           </div>
         </div>
       </header>
