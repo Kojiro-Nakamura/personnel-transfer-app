@@ -1,10 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { X, GitMerge, List, Award, ArrowLeftRight, RotateCcw, Calculator, FileSpreadsheet, Printer, AlertCircle, TrendingUp, ChevronsUp } from 'lucide-react';
+import { X, GitMerge, List, Award, ArrowLeftRight, RotateCcw, Calculator, FileSpreadsheet, Printer, AlertCircle, TrendingUp, ChevronsUp, UserPlus } from 'lucide-react';
 import { analyzeChainTransfers, getReason, toReiwa, chunkArray } from '../../utils/chainTransferParser.js';
 import { generateReasonStats } from '../../utils/reasonUtils.js';
 import { generateDesignatedChangeStats } from '../../utils/designatedChangeUtils.js';
 import { extractDesignatedPromoLists } from '../../utils/promotionUtils.js';
 import { buildDesignatedTransferRows, groupDesignatedTransferRowsByGrade, inferOfficialJobCategory, inferOwnJobName, formatJobWithSuffix } from '../../utils/designatedTransferUtils.js';
+import { generateTempAppointmentData } from '../../utils/tempAppointmentUtils.js';
 import { getEmpCurrentYears, getFormattedNameWithPrefix, buildDeptMap, traverseOrgTree } from '../../utils/helpers.js';
 
 const COLORS = {
@@ -129,6 +130,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
     { id: 'reason', icon: <Calculator className="w-4 h-4" />, label: '増減理由' },
     { id: 'short_tenure', icon: <AlertCircle className="w-4 h-4" />, label: '3年未満特記' },
     { id: 'long_tenure', icon: <AlertCircle className="w-4 h-4" />, label: '6年以上特記' },
+    { id: 'temp_appointment', icon: <UserPlus className="w-4 h-4" />, label: '臨時的任用協議' },
     { id: 'chain', icon: <GitMerge className="w-4 h-4" />, label: 'つなぎ表' }
   ];
 
@@ -1100,6 +1102,170 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
     );
   };
 
+  const renderTempAppointmentTable = () => {
+    const data = generateTempAppointmentData(employees, departments, targetYear, currentFileName);
+    const displayRows = data.requestRows.length >= 3
+      ? data.requestRows
+      : [
+          ...data.requestRows,
+          ...Array.from({ length: 3 - data.requestRows.length }, () => null)
+        ];
+
+    return (
+      <div className="overflow-auto max-h-[calc(100vh-220px)] print:max-h-none print:overflow-visible w-full text-sm bg-white">
+        <div className="max-w-[960px] mx-auto bg-white text-black px-2 sm:px-4 pb-6 space-y-3">
+          {/* タイトル */}
+          <div className="text-center py-2">
+            <h2 className="text-lg font-bold tracking-wide">{data.title}</h2>
+          </div>
+
+          {/* ① 前年度4月時点の欠員 */}
+          <table className="w-full border-collapse table-fixed text-sm">
+            <colgroup>
+              <col className="w-[41%]" />
+              <col className="w-[9%]" />
+              <col className="w-[13%]" />
+              <col className="w-[37%]" />
+            </colgroup>
+            <tbody>
+              <tr>
+                <td className="py-1.5 font-bold align-middle">{data.currentVacancyLabel}</td>
+                <td
+                  className="py-1.5 px-2 text-right font-bold bg-[#BDD7EE] align-middle"
+                  title="欠員がある場合「－」で入力"
+                >
+                  {data.currentVacancyCount}
+                </td>
+                <td className="py-1.5 pl-1.5 font-bold align-middle whitespace-nowrap">名････①</td>
+                <td className="py-1.5 pl-2 text-[11px] leading-snug align-middle break-words">
+                  {data.currentVacancyDetail}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* ② 退職及び採用予定等の状況 */}
+          <div>
+            <div className="font-bold py-1.5">{data.changeSectionTitle}</div>
+            <table className="w-full border-collapse table-fixed text-sm">
+              <colgroup>
+                <col className="w-[41%]" />
+                <col className="w-[9%]" />
+                <col className="w-[13%]" />
+                <col className="w-[37%]" />
+              </colgroup>
+              <tbody>
+                {data.changeRows.map(item => (
+                  <tr key={item.key} className="border-t border-b border-black">
+                    <td className="py-2 pr-2 align-middle" title={item.comment}>
+                      {item.label}
+                    </td>
+                    <td
+                      className="py-2 px-2 text-right bg-[#BDD7EE] align-middle"
+                      title={item.countComment || undefined}
+                    >
+                      {item.value}
+                    </td>
+                    <td className="py-2 pl-1.5 align-middle whitespace-nowrap">名</td>
+                    <td className="py-2 pl-2 text-[11px] leading-snug align-middle whitespace-pre-line break-words">
+                      {item.detail}
+                    </td>
+                  </tr>
+                ))}
+                <tr>
+                  <td className="py-2 pr-2 align-middle">　増減</td>
+                  <td className="py-2 px-2 text-right font-bold align-middle">{data.netChange}</td>
+                  <td className="py-2 pl-1.5 font-bold align-middle whitespace-nowrap">名･･･②</td>
+                  <td className="py-2 pl-2"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* ①＋② 欠員見込み */}
+          <table className="w-full border-collapse table-fixed text-sm">
+            <colgroup>
+              <col className="w-[41%]" />
+              <col className="w-[9%]" />
+              <col className="w-[13%]" />
+              <col className="w-[37%]" />
+            </colgroup>
+            <tbody>
+              <tr>
+                <td className="py-1.5 font-bold align-middle">{data.projectedVacancyLabel}</td>
+                <td className="py-1.5 px-2 text-right font-bold align-middle">{data.projectedVacancy}</td>
+                <td className="py-1.5 pl-1.5 font-bold align-middle whitespace-nowrap">名････①＋②</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+
+          {/* 要望 */}
+          <div className="pt-2 space-y-1.5">
+            <div className="font-bold">{data.requestSectionTitle}</div>
+            <div className="font-bold underline">{data.requestSentence}</div>
+          </div>
+
+          {/* 要望表 */}
+          <div className="pt-1">
+            <table className="w-full border-collapse table-fixed text-sm border border-black">
+              <thead>
+                <tr className="h-12">
+                  <th className="border border-black px-2 py-1 font-normal text-center w-[20%]">所属</th>
+                  <th className="border border-black px-1.5 py-1 font-normal text-center w-[11%] whitespace-pre-line leading-tight">
+                    {`R${data.prevEraNum}.4時点\n職員数`}
+                  </th>
+                  <th className="border border-black px-1.5 py-1 font-normal text-center w-[12%] leading-tight">
+                    {`R${data.nextEraNum}.4時点の職員数`}
+                  </th>
+                  <th className="border border-black px-1.5 py-1 font-normal text-center w-[9%]">増員数</th>
+                  <th className="border border-black px-1.5 py-1 font-normal text-center w-[11%]">募集人数</th>
+                  <th className="border border-black px-2 py-1 font-normal text-center w-[37%]">備    考</th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayRows.map((item, idx) => (
+                  <tr key={item ? item.deptId : `empty-${idx}`} className="min-h-[2.5rem] h-10">
+                    <td className="border border-black px-2 py-1.5 text-[13px] align-middle whitespace-pre-line leading-tight">
+                      {item ? item.deptLabel : ''}
+                    </td>
+                    <td className="border border-black px-1.5 py-1.5 text-center align-middle">
+                      {item ? item.currInclCount : ''}
+                    </td>
+                    <td className="border border-black px-1.5 py-1.5 text-center align-middle">
+                      {item ? item.nextExclCount : ''}
+                    </td>
+                    <td className="border border-black px-1.5 py-1.5 text-center align-middle">
+                      {item ? item.nextTempCount : 0}
+                    </td>
+                    <td className="border border-black px-1.5 py-1.5 text-center align-middle">
+                      {item ? item.nextTempCount : 0}
+                    </td>
+                    <td className="border border-black px-2 py-1.5 text-[13px] align-middle whitespace-pre-line break-words leading-snug">
+                      {item ? item.remark : ''}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="h-10">
+                  <td className="border border-black px-2 py-1.5 text-center align-middle">計</td>
+                  <td className="border border-black px-1.5 py-1.5"></td>
+                  <td className="border border-black px-1.5 py-1.5"></td>
+                  <td className="border border-black px-1.5 py-1.5 text-center align-middle">{data.totalNextTemp}</td>
+                  <td className="border border-black px-1.5 py-1.5 text-center align-middle">{data.totalNextTemp}</td>
+                  <td className="border border-black px-2 py-1.5"></td>
+                </tr>
+              </tbody>
+            </table>
+            <div className="text-xs pt-1 pl-[20%]">{data.footnote}</div>
+          </div>
+
+          {/* 対応案 */}
+          <div className="font-bold pt-2">{data.proposalText}</div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center animate-in fade-in duration-200 print:bg-white print:static print:block">
       <div className="bg-white rounded-xl shadow-2xl w-[98vw] h-[96vh] max-w-[1920px] flex flex-col font-sans text-black overflow-hidden animate-in zoom-in-95 duration-200 print:w-full print:h-auto print:rounded-none print:shadow-none print:border-none print:block">
@@ -1158,6 +1324,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
         {currentTab === 'reason' && renderReasonTable()}
         {currentTab === 'short_tenure' && renderShortTenureTable()}
         {currentTab === 'long_tenure' && renderLongTenureTable()}
+        {currentTab === 'temp_appointment' && renderTempAppointmentTable()}
         {currentTab === 'promotion' && renderPromotionTable()}
         {currentTab === 'advancement' && renderAdvancementTable()}
         {currentTab === 'designated' && renderDesignatedTable()}

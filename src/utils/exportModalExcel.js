@@ -5,6 +5,7 @@ import { addReasonSheet } from './exportReasonSheet.js';
 import { generateDesignatedChangeStats } from './designatedChangeUtils.js';
 import { extractDesignatedPromoLists } from './promotionUtils.js';
 import { buildDesignatedTransferRows, groupDesignatedTransferRowsByGrade, inferOfficialJobCategory, inferOwnJobName, formatJobWithSuffix } from './designatedTransferUtils.js';
+import { generateTempAppointmentData } from './tempAppointmentUtils.js';
 
 const getEmpNo = (emp) => {
   const no = emp?.employeeNumber || emp?.employeeId || emp?.['職員番号'] || emp?.id || '';
@@ -869,6 +870,329 @@ const addModalAdvancementSheet = (workbook, sheetName, targetYear, employees, de
   }
 };
 
+const estimateWrappedLines = (text, charsPerLine) => {
+  const str = String(text ?? '');
+  if (!str) return 1;
+  return str.split('\n').reduce((total, line) => {
+    let width = 0;
+    for (const ch of line) {
+      width += ch.charCodeAt(0) <= 0x7f ? 0.55 : 1;
+    }
+    return total + Math.max(1, Math.ceil(width / charsPerLine));
+  }, 0);
+};
+
+// 6-3. 臨時的任用協議
+const addModalTempAppointmentSheet = (workbook, sheetName, targetYear, employees, departments, currentFileName = '') => {
+  const data = generateTempAppointmentData(employees, departments, targetYear, currentFileName);
+  const sheet = workbook.addWorksheet(sheetName, {
+    views: [{ showGridLines: true }],
+    properties: { defaultRowHeight: 18 },
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'portrait',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 1,
+      margins: {
+        left: 0.24,
+        right: 0.24,
+        top: 0.35,
+        bottom: 0.35,
+        header: 0.31,
+        footer: 0.31
+      }
+    }
+  });
+
+  const colWidths = [9, 9, 9.5, 9.5, 9, 12.6, 10, 10, 13.5];
+  sheet.columns = colWidths.map(width => ({ width }));
+
+  const fontFamily = '游ゴシック';
+  const inputFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBDD7EE' } };
+  const thinSide = { style: 'thin', color: { argb: 'FF000000' } };
+
+  const setSpanHorizontalBorder = (rowIdx, startCol, endCol) => {
+    for (let c = startCol; c <= endCol; c++) {
+      sheet.getCell(rowIdx, c).border = { top: thinSide, bottom: thinSide };
+    }
+  };
+
+  const setMergedBoxBorder = (rowIdx, startCol, _endCol) => {
+    // ExcelJSは結合先セルへのスタイル設定をmasterセルへ委譲するため、外枠4辺をmasterセルへ直接設定する
+    sheet.getCell(rowIdx, startCol).border = {
+      top: thinSide,
+      bottom: thinSide,
+      left: thinSide,
+      right: thinSide
+    };
+  };
+
+  const setTableRowBorders = (rowIdx) => {
+    setMergedBoxBorder(rowIdx, 1, 2);
+    for (let c = 3; c <= 6; c++) {
+      sheet.getCell(rowIdx, c).border = { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide };
+    }
+    setMergedBoxBorder(rowIdx, 7, 9);
+  };
+
+  // 行1〜3: タイトル
+  sheet.getRow(1).height = 30;
+  sheet.getRow(2).height = 14.25;
+  sheet.getRow(3).height = 12;
+  sheet.mergeCells('A1:F2');
+  const titleCell = sheet.getCell('A1');
+  titleCell.value = data.title;
+  titleCell.font = { name: fontFamily, size: 14, bold: true };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  sheet.mergeCells('G1:I1');
+  sheet.mergeCells('G2:I2');
+  sheet.mergeCells('G3:I3');
+
+  // 行4: ① 前年度4月時点の欠員
+  sheet.mergeCells('A4:D4');
+  const vacLabelCell = sheet.getCell('A4');
+  vacLabelCell.value = data.currentVacancyLabel;
+  vacLabelCell.font = { name: fontFamily, size: 11, bold: true };
+  vacLabelCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  const vacCountCell = sheet.getCell('E4');
+  vacCountCell.value = data.currentVacancyCount;
+  vacCountCell.font = { name: fontFamily, size: 11, bold: true };
+  vacCountCell.fill = inputFill;
+  vacCountCell.alignment = { horizontal: 'right', vertical: 'middle' };
+  vacCountCell.note = '欠員がある場合「－」で入力';
+
+  const vacUnitCell = sheet.getCell('F4');
+  vacUnitCell.value = '名････①';
+  vacUnitCell.font = { name: fontFamily, size: 11, bold: true };
+  vacUnitCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  sheet.mergeCells('G4:I4');
+  const vacDetailCell = sheet.getCell('G4');
+  vacDetailCell.value = data.currentVacancyDetail;
+  vacDetailCell.font = { name: fontFamily, size: 8 };
+  vacDetailCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+  sheet.getRow(4).height = Math.max(30, estimateWrappedLines(data.currentVacancyDetail, 26) * 14 + 8);
+
+  // 行5: 余白
+  sheet.getRow(5).height = 16.5;
+
+  // 行6: ② 見出し
+  sheet.getRow(6).height = 30;
+  sheet.mergeCells('A6:I6');
+  const changeTitleCell = sheet.getCell('A6');
+  changeTitleCell.value = data.changeSectionTitle;
+  changeTitleCell.font = { name: fontFamily, size: 11, bold: true };
+  changeTitleCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  // 行7〜16: ② 増減内訳10行
+  data.changeRows.forEach((item, idx) => {
+    const r = 7 + idx;
+    sheet.mergeCells(r, 1, r, 4);
+    sheet.mergeCells(r, 7, r, 9);
+
+    const lblCell = sheet.getCell(r, 1);
+    lblCell.value = item.label;
+    lblCell.font = { name: fontFamily, size: 11 };
+    lblCell.alignment = { horizontal: 'left', vertical: 'middle', shrinkToFit: true };
+    if (item.comment) {
+      lblCell.note = item.comment;
+    }
+
+    const valCell = sheet.getCell(r, 5);
+    valCell.value = item.value;
+    valCell.font = { name: fontFamily, size: 11 };
+    valCell.fill = inputFill;
+    valCell.alignment = { horizontal: 'right', vertical: 'middle' };
+    if (item.countComment) {
+      valCell.note = item.countComment;
+    }
+
+    const unitCell = sheet.getCell(r, 6);
+    unitCell.value = '名';
+    unitCell.font = { name: fontFamily, size: 11 };
+    unitCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const detailCell = sheet.getCell(r, 7);
+    detailCell.value = item.detail;
+    detailCell.font = { name: fontFamily, size: 8 };
+    detailCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+
+    setSpanHorizontalBorder(r, 1, 9);
+    sheet.getRow(r).height = Math.max(30, estimateWrappedLines(item.detail, 26) * 13.5 + 8);
+  });
+
+  // 行17: 増減計
+  sheet.getRow(17).height = 30;
+  sheet.mergeCells('A17:D17');
+  const netLblCell = sheet.getCell('A17');
+  netLblCell.value = '　増減';
+  netLblCell.font = { name: fontFamily, size: 11 };
+  netLblCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  const netValCell = sheet.getCell('E17');
+  netValCell.value = { formula: 'SUM(E7:E16)', result: data.netChange };
+  netValCell.font = { name: fontFamily, size: 11, bold: true };
+  netValCell.alignment = { horizontal: 'right', vertical: 'middle' };
+
+  const netUnitCell = sheet.getCell('F17');
+  netUnitCell.value = '名･･･②';
+  netUnitCell.font = { name: fontFamily, size: 11, bold: true };
+  netUnitCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  // 行18: 余白
+  sheet.getRow(18).height = 12.75;
+
+  // 行19: 欠員見込み
+  sheet.getRow(19).height = 30;
+  sheet.mergeCells('A19:D19');
+  const projLblCell = sheet.getCell('A19');
+  projLblCell.value = data.projectedVacancyLabel;
+  projLblCell.font = { name: fontFamily, size: 11, bold: true };
+  projLblCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  const projValCell = sheet.getCell('E19');
+  projValCell.value = { formula: 'E4+E17', result: data.projectedVacancy };
+  projValCell.font = { name: fontFamily, size: 11, bold: true };
+  projValCell.alignment = { horizontal: 'right', vertical: 'middle' };
+
+  const projUnitCell = sheet.getCell('F19');
+  projUnitCell.value = '名････①＋②';
+  projUnitCell.font = { name: fontFamily, size: 11, bold: true };
+  projUnitCell.alignment = { horizontal: 'left', vertical: 'middle', shrinkToFit: true };
+
+  // 行20: 余白
+  sheet.getRow(20).height = 15;
+
+  // 行21〜22: 職種の要望
+  sheet.getRow(21).height = 30;
+  sheet.mergeCells('A21:I21');
+  const reqTitleCell = sheet.getCell('A21');
+  reqTitleCell.value = data.requestSectionTitle;
+  reqTitleCell.font = { name: fontFamily, size: 11, bold: true };
+  reqTitleCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  sheet.getRow(22).height = 30;
+  sheet.mergeCells('A22:I22');
+  const reqSentCell = sheet.getCell('A22');
+  reqSentCell.value = data.requestSentence;
+  reqSentCell.font = { name: fontFamily, size: 11, bold: true, underline: true };
+  reqSentCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
+  // 行23: 余白
+  sheet.getRow(23).height = 12;
+
+  // 行24: 要望表ヘッダー
+  sheet.getRow(24).height = 40;
+  sheet.mergeCells('A24:B24');
+  sheet.mergeCells('G24:I24');
+  sheet.getCell('A24').value = '所属';
+  sheet.getCell('C24').value = `R${data.prevEraNum}.4時点\n職員数`;
+  sheet.getCell('D24').value = `R${data.nextEraNum}.4時点の職員数`;
+  sheet.getCell('E24').value = '増員数';
+  sheet.getCell('F24').value = '募集人数';
+  sheet.getCell('G24').value = '備    考';
+
+  for (let c = 1; c <= 9; c++) {
+    const cell = sheet.getCell(24, c);
+    cell.font = { name: fontFamily, size: 11 };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  }
+  setTableRowBorders(24);
+
+  // 行25〜: 要望表明細（最低3行）
+  const rowCount = Math.max(data.requestRows.length, 3);
+  for (let idx = 0; idx < rowCount; idx++) {
+    const r = 25 + idx;
+    const item = data.requestRows[idx] || null;
+    sheet.mergeCells(r, 1, r, 2);
+    sheet.mergeCells(r, 7, r, 9);
+
+    const deptCell = sheet.getCell(r, 1);
+    deptCell.value = item ? item.deptLabel : '';
+    deptCell.font = { name: fontFamily, size: 10 };
+    deptCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+
+    const currCell = sheet.getCell(r, 3);
+    currCell.value = item ? item.currInclCount : null;
+    currCell.font = { name: fontFamily, size: 11 };
+    currCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const nextCell = sheet.getCell(r, 4);
+    nextCell.value = item ? item.nextExclCount : null;
+    nextCell.font = { name: fontFamily, size: 11 };
+    nextCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const incCell = sheet.getCell(r, 5);
+    if (!item) {
+      incCell.value = { formula: `C${r}-D${r}`, result: 0 };
+    } else if (item.useDiffFormula) {
+      incCell.value = { formula: `C${r}-D${r}`, result: item.nextTempCount };
+    } else {
+      incCell.value = item.nextTempCount;
+    }
+    incCell.font = { name: fontFamily, size: 11 };
+    incCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const recCell = sheet.getCell(r, 6);
+    recCell.value = { formula: `E${r}`, result: item ? item.nextTempCount : 0 };
+    recCell.font = { name: fontFamily, size: 11 };
+    recCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const remCell = sheet.getCell(r, 7);
+    remCell.value = item ? item.remark : '';
+    remCell.font = { name: fontFamily, size: 10 };
+    remCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+
+    setTableRowBorders(r);
+    sheet.getRow(r).height = item
+      ? Math.max(30, Math.max(estimateWrappedLines(item.deptLabel, 10), estimateWrappedLines(item.remark, 22)) * 14 + 8)
+      : 40;
+  }
+
+  // 計行
+  const rTotal = 25 + rowCount;
+  sheet.getRow(rTotal).height = 30;
+  sheet.mergeCells(rTotal, 1, rTotal, 2);
+  sheet.mergeCells(rTotal, 7, rTotal, 9);
+
+  const totalLblCell = sheet.getCell(rTotal, 1);
+  totalLblCell.value = '計';
+  totalLblCell.font = { name: fontFamily, size: 11 };
+  totalLblCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  const totalIncCell = sheet.getCell(rTotal, 5);
+  totalIncCell.value = { formula: `SUM(E25:E${rTotal - 1})`, result: data.totalNextTemp };
+  totalIncCell.font = { name: fontFamily, size: 11 };
+  totalIncCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  const totalRecCell = sheet.getCell(rTotal, 6);
+  totalRecCell.value = { formula: `SUM(F25:F${rTotal - 1})`, result: data.totalNextTemp };
+  totalRecCell.font = { name: fontFamily, size: 11 };
+  totalRecCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+  setTableRowBorders(rTotal);
+
+  // 注釈行
+  const rFootnote = rTotal + 1;
+  sheet.getRow(rFootnote).height = 28;
+  sheet.mergeCells(rFootnote, 3, rFootnote, 9);
+  const footCell = sheet.getCell(rFootnote, 3);
+  footCell.value = data.footnote;
+  footCell.font = { name: fontFamily, size: 9 };
+  footCell.alignment = { horizontal: 'left', vertical: 'top' };
+
+  // 対応案行
+  const rProposal = rTotal + 2;
+  sheet.getRow(rProposal).height = 24;
+  sheet.mergeCells(rProposal, 1, rProposal, 9);
+  const propCell = sheet.getCell(rProposal, 1);
+  propCell.value = data.proposalText;
+  propCell.font = { name: fontFamily, size: 11, bold: true };
+  propCell.alignment = { horizontal: 'left', vertical: 'middle' };
+};
+
 // 7. つなぎ表 (List style, max 4 chain links)
 const addModalChainSheet = (workbook, sheetName, chains, movesByFromPost, movesByToPost) => {
   const sheet = workbook.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -953,6 +1277,7 @@ export const exportModalExcel = async (fileName, targetYear, employees, departme
   addReasonSheet(workbook, '増減理由', targetYear, departments, deptMap, currMap, nextMap, employees, notes);
   addModalShortTenureSheet(workbook, '3年未満特記', targetYear, moves);
   addModalLongTenureSheet(workbook, '6年以上特記', targetYear, employees, deptMap);
+  addModalTempAppointmentSheet(workbook, '臨時的任用協議', targetYear, employees, departments, fileName);
   addModalChainSheet(workbook, 'つなぎ表', chains, movesByFromPost, movesByToPost);
 
   await saveWorkbook(workbook, fileName);
