@@ -1021,7 +1021,7 @@ export const ChainTransferModal = ({ isOpen, onClose, employees, departments, ta
         {nonDesignatedPromotionRows.length > 0 && (
           <div className="mt-8">
             <div className="mb-2 text-gray-800 max-w-[1250px] mx-auto">
-              <p className="font-bold text-lg">【参考】昇任者一覧（指定職以外）</p>
+              <p className="font-bold text-lg">■指定職昇任者一覧様式（指定職以外）</p>
             </div>
             {renderTable(nonDesignatedPromotionRows)}
           </div>

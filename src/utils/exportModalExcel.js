@@ -790,7 +790,7 @@ const addModalPromotionSheet = (workbook, sheetName, targetYear, employees, depa
 
   if (nonDesignatedPromotionRows.length > 0) {
     const refTitleRow = noteStartRow + notesLines.length + 1;
-    sheet.getCell(refTitleRow, 1).value = '【参考】昇任者一覧（指定職以外）';
+    sheet.getCell(refTitleRow, 1).value = '■指定職昇任者一覧様式（指定職以外）';
     sheet.getCell(refTitleRow, 1).font = { bold: true, size: 11 };
     sheet.getRow(refTitleRow).height = 22;
     writePromoFormatTable(sheet, refTitleRow + 1, headers, nonDesignatedPromotionRows, mapRowValues, [3, 4, 7], 30.75, 0, grayFill);
