@@ -504,10 +504,12 @@ export const createMoveProps = (emp, index, length, isSource, mutations) => ({
 
 export const downloadFile = (content, mimeType, filename) => {
   const blob = new Blob([content], { type: mimeType });
-  const link = document.createElement('a'); 
-  link.href = URL.createObjectURL(blob); 
-  link.download = filename; 
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
   link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
 
 export const sanitizeCsvCell = (value) => {

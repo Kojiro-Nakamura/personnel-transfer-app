@@ -1,8 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { FolderOpen, Trash2, FileText } from 'lucide-react';
 import { FormInput } from '../ui/CommonUI.jsx';
+import { DATA_FILE_ACCEPT, formatByteSize } from '../../utils/dataCodec.js';
 
-export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension, options, showCountToggle, defaultShowCount }) => {
+export const FileSaveModal = ({
+  isOpen,
+  onClose,
+  onSave,
+  defaultName,
+  extension,
+  options,
+  formatStorageKey,
+  showCountToggle,
+  defaultShowCount
+}) => {
   const [fileName, setFileName] = useState('');
   const [selectedFormat, setSelectedFormat] = useState('');
   const [showCount, setShowCount] = useState(defaultShowCount ?? true);
@@ -12,7 +23,7 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
       setFileName(defaultName || ''); 
       setShowCount(defaultShowCount ?? true);
       if (options && options.length > 0) {
-         const savedFormat = localStorage.getItem('jinjian_app_last_export_format');
+         const savedFormat = formatStorageKey ? localStorage.getItem(formatStorageKey) : null;
          if (savedFormat && options.some(o => o.value === savedFormat)) {
            setSelectedFormat(savedFormat);
          } else {
@@ -20,11 +31,12 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
          }
       }
     } 
-  }, [isOpen, defaultName, options, defaultShowCount]);
+  }, [isOpen, defaultName, options, formatStorageKey, defaultShowCount]);
   
   if (!isOpen) return null;
   
-  const currentExt = options ? options.find(o => o.value === selectedFormat)?.ext : extension;
+  const currentOption = options ? options.find(o => o.value === selectedFormat) : null;
+  const currentExt = options ? currentOption?.ext : extension;
   
   return (
     <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center z-[200] p-4 animate-in">
@@ -34,7 +46,7 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
           {options && (
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-1">ファイル形式</label>
-              <div className="flex gap-4 p-2 bg-slate-50 rounded border border-slate-200">
+              <div className="flex flex-wrap gap-4 p-2 bg-slate-50 rounded border border-slate-200">
                  {options.map(o => (
                    <label key={o.value} className="flex items-center gap-1.5 cursor-pointer text-sm font-medium">
                      <input type="radio" name="fileFormat" value={o.value} checked={selectedFormat === o.value} onChange={() => setSelectedFormat(o.value)} className="w-4 h-4 text-[#0F828C]" />
@@ -42,6 +54,9 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
                    </label>
                  ))}
               </div>
+              {currentOption?.hint && (
+                <p className="text-xs text-slate-500 mt-1">{currentOption.hint}</p>
+              )}
             </div>
           )}
           <FormInput 
@@ -74,11 +89,25 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
           </button>
           <button 
             onClick={() => { 
-              if (selectedFormat) {
-                localStorage.setItem('jinjian_app_last_export_format', selectedFormat);
+              if (selectedFormat && formatStorageKey) {
+                localStorage.setItem(formatStorageKey, selectedFormat);
               }
               const extToUse = currentExt || '';
-              const finalName = fileName.endsWith(extToUse) ? fileName : `${fileName}${extToUse}`;
+              const trimmedName = fileName.trim();
+              const knownExts = options
+                ? options.map(o => o.ext).filter(Boolean)
+                : (extension ? [extension] : []);
+              let baseName = trimmedName;
+              for (const ext of knownExts) {
+                if (ext && baseName.toLowerCase().endsWith(ext.toLowerCase())) {
+                  const stripped = baseName.slice(0, -ext.length);
+                  if (stripped) {
+                    baseName = stripped;
+                  }
+                  break;
+                }
+              }
+              const finalName = extToUse ? `${baseName}${extToUse}` : baseName;
               onSave(finalName, selectedFormat, showCount); 
               onClose(); 
             }} 
@@ -94,14 +123,24 @@ export const FileSaveModal = ({ isOpen, onClose, onSave, defaultName, extension,
   );
 };
 
-export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListSnapshots, onDeleteSnapshot }) => {
+export const FileOpenModal = ({
+  isOpen,
+  onClose,
+  onLoadFile,
+  onLoadData,
+  onListSnapshots,
+  onGetSnapshotData,
+  onDeleteSnapshot
+}) => {
   const [snapshots, setSnapshots] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadingSnapshotId, setLoadingSnapshotId] = useState(null);
   const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && onListSnapshots) {
       setLoading(true);
+      setLoadingSnapshotId(null);
       onListSnapshots().then(data => {
         setSnapshots(data || []);
         setLoading(false);
@@ -111,6 +150,29 @@ export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListS
       });
     }
   }, [isOpen, onListSnapshots]);
+
+  const handleSelectSnapshot = async (snap) => {
+    if (loadingSnapshotId !== null) return;
+    if (!onGetSnapshotData) {
+      onLoadData(snap.data, snap.name);
+      onClose();
+      return;
+    }
+    setLoadingSnapshotId(snap.id);
+    try {
+      const data = await onGetSnapshotData(snap.id);
+      if (!data) {
+        throw new Error('保存データが見つかりませんでした。');
+      }
+      onLoadData(data, snap.name);
+      onClose();
+    } catch (err) {
+      console.error('Failed to load snapshot data:', err);
+      alert('保存データの読み込みに失敗しました。');
+    } finally {
+      setLoadingSnapshotId(null);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -132,28 +194,43 @@ export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListS
             </div>
           ) : (
             <div className="space-y-2">
-              {snapshots.map(snap => (
-                <div key={snap.id} className="flex items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-lg shadow-sm hover:border-[#0F828C] transition-colors group">
-                  <div className="flex flex-col flex-1 min-w-0 cursor-pointer" onClick={() => { onLoadData(snap.data, snap.name); onClose(); }}>
-                    <div className="font-bold text-sm text-slate-800 break-words [overflow-wrap:anywhere] leading-snug" title={snap.name}>{snap.name}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{new Date(snap.timestamp).toLocaleString()}</div>
-                  </div>
-                  <button 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (window.confirm("このデータを削除してもよろしいですか？")) {
-                        onDeleteSnapshot(snap.id).then(() => {
-                          setSnapshots(prev => prev.filter(s => s.id !== snap.id));
-                        });
-                      }
-                    }}
-                    className="p-1.5 shrink-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"
-                    title="削除"
+              {snapshots.map(snap => {
+                const isSnapLoading = loadingSnapshotId === snap.id;
+                const sizeLabel = snap.byteLength != null ? formatByteSize(snap.byteLength) : '';
+                return (
+                  <div
+                    key={snap.id}
+                    className={`flex items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-lg shadow-sm hover:border-[#0F828C] transition-colors group ${isSnapLoading ? 'opacity-60' : ''}`}
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
+                    <div
+                      className={`flex flex-col flex-1 min-w-0 ${loadingSnapshotId !== null ? 'cursor-wait' : 'cursor-pointer'}`}
+                      onClick={() => handleSelectSnapshot(snap)}
+                    >
+                      <div className="font-bold text-sm text-slate-800 break-words [overflow-wrap:anywhere] leading-snug" title={snap.name}>{snap.name}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        {new Date(snap.timestamp).toLocaleString()}
+                        {sizeLabel ? `（${sizeLabel}）` : ''}
+                        {isSnapLoading ? ' 読み込み中...' : ''}
+                      </div>
+                    </div>
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (window.confirm("このデータを削除してもよろしいですか？")) {
+                          onDeleteSnapshot(snap.id).then(() => {
+                            setSnapshots(prev => prev.filter(s => s.id !== snap.id));
+                          });
+                        }
+                      }}
+                      disabled={isSnapLoading}
+                      className="p-1.5 shrink-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 rounded transition-colors"
+                      title="削除"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -162,7 +239,7 @@ export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListS
           <div>
             <input 
               type="file" 
-              accept=".json" 
+              accept={DATA_FILE_ACCEPT} 
               className="hidden" 
               ref={fileInputRef}
               onChange={(e) => { onLoadFile(e); onClose(); }} 
@@ -172,7 +249,7 @@ export const FileOpenModal = ({ isOpen, onClose, onLoadFile, onLoadData, onListS
               className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded transition-colors flex items-center gap-2"
             >
               <FileText className="w-4 h-4" />
-              端末からファイルを選択...
+              端末からファイルを選択 (.jinji / .json)...
             </button>
           </div>
           <button 

@@ -162,7 +162,7 @@ export const SpecialFunctionsMenu = ({
                   onPartialImport?.();
                 }}
                 className="group w-full flex items-start gap-2.5 px-2.5 py-2 rounded-lg border border-transparent hover:bg-orange-50 hover:border-orange-200 transition-colors text-left"
-                title="他のJSONファイルから「特記事項」「配属希望」「特殊事情」の3項目のみを読み込んで上書きします（氏名・職員番号で突合）"
+                title="他のデータファイル（.jinji / .json）から「特記事項」「配属希望」「特殊事情」の3項目のみを読み込んで上書きします（氏名・職員番号で突合）"
               >
                 <span className="mt-0.5 p-1.5 rounded-md bg-orange-100 text-orange-700 border border-orange-200 shrink-0">
                   <Download className="w-4 h-4" />
@@ -170,7 +170,7 @@ export const SpecialFunctionsMenu = ({
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-bold text-slate-800 group-hover:text-orange-900">一部インポート</span>
                   <span className="block text-[11px] text-slate-500 mt-0.5 leading-snug">
-                    他のJSONから「特記事項」「配属希望」「特殊事情」のみ上書き（氏名・職員番号で突合）
+                    他のデータファイル（.jinji / .json）から「特記事項」「配属希望」「特殊事情」のみ上書き（氏名・職員番号で突合）
                   </span>
                 </span>
               </button>

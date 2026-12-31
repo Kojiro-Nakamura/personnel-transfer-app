@@ -4,6 +4,7 @@ import { useAppHistory } from '../hooks/useAppHistory.js';
 import { useAppMutations } from '../hooks/useAppMutations.js';
 import { useExportActions } from '../hooks/useExportActions.js';
 import { saveSnapshot } from '../utils/indexedDB.js';
+import { decodeFromLocalStorage, decodeDataFromFile } from '../utils/dataCodec.js';
 import { STORAGE_KEY } from '../constants/config.js';
 import { getGradeLevel } from '../utils/helpers.js';
 export const AppContext = createContext(null);
@@ -119,8 +120,8 @@ export function AppProvider({ children }) {
     try { 
       const saved = localStorage.getItem(STORAGE_KEY); 
       if (saved) {
-        const d = JSON.parse(saved);
-        if (d.plans) {
+        const d = decodeFromLocalStorage(saved);
+        if (d && d.plans) {
           d.plans.forEach(p => { 
             if (!p.notes) p.notes = []; 
             if (p.employees) {
@@ -131,10 +132,12 @@ export function AppProvider({ children }) {
               }));
             }
           });
+          return d;
         }
-        return d;
       }
-    } catch {} 
+    } catch (err) {
+      console.error('Failed to restore state from localStorage:', err);
+    } 
     
     return { 
       targetYear: 2027, 
@@ -605,12 +608,15 @@ export function AppProvider({ children }) {
     if(!file) return;
     
     try {
-      const text = await file.text(); 
-      const data = JSON.parse(text); 
+      const data = await decodeDataFromFile(file);
+      if (!data || !Array.isArray(data.plans) || data.plans.length === 0) {
+        throw new Error('人事異動案データが見つかりませんでした。');
+      }
       loadFromData(data, file.name);
       saveSnapshot(file.name, data).catch(err => console.error('Failed to save snapshot on load:', err));
     } catch(err) { 
-      console.error('Error loading JSON:', err);
+      console.error('Error loading file:', err);
+      alert('ファイルの読み込みに失敗しました。対応形式（.jinji / .json）か確認してください。');
     } finally { 
       if (targetInput) targetInput.value = ''; 
     }

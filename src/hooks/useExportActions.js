@@ -1,18 +1,30 @@
 import { saveSnapshot } from '../utils/indexedDB.js';
 import { useCallback } from 'react';
 import { downloadFile } from '../utils/helpers.js';
+import { encodeDataToZip } from '../utils/dataCodec.js';
 
 export function useExportActions({ targetYear, activePlanId, plans, employees, departments, notes, filterLevel, deptMap, currMap, nextMap, setCurrentFileName, onJsonSaved }) {
-  const exportToJSON = useCallback((fileName) => {
-    const dataToSave = { 
-      targetYear, 
-      activePlanId, 
-      plans: plans.map(p => p.id === activePlanId ? { ...p, employees, departments, notes } : p) 
-    };
-    downloadFile(JSON.stringify(dataToSave, null, 2), 'application/json', fileName);
-    setCurrentFileName(fileName);
-    onJsonSaved?.();
-    saveSnapshot(fileName, dataToSave).catch(err => console.error("Failed to save snapshot", err));
+  const exportToJSON = useCallback((fileName, format = 'jinji') => {
+    try {
+      const dataToSave = { 
+        targetYear, 
+        activePlanId, 
+        plans: plans.map(p => p.id === activePlanId ? { ...p, employees, departments, notes } : p) 
+      };
+      if (format === 'json') {
+        downloadFile(JSON.stringify(dataToSave, null, 2), 'application/json', fileName);
+      } else {
+        const zipBytes = encodeDataToZip(dataToSave);
+        // Use octet-stream so browsers preserve the custom .jinji extension instead of appending .zip.
+        downloadFile(zipBytes, 'application/octet-stream', fileName);
+      }
+      setCurrentFileName(fileName);
+      onJsonSaved?.();
+      saveSnapshot(fileName, dataToSave).catch(err => console.error("Failed to save snapshot", err));
+    } catch (err) {
+      console.error("Data Export Error:", err);
+      alert("データ保存中にエラーが発生しました。\n" + err.message);
+    }
   }, [targetYear, activePlanId, plans, employees, departments, notes, setCurrentFileName, onJsonSaved]);
 
   const exportToHTML = useCallback(async (fileName, showCount = true) => {

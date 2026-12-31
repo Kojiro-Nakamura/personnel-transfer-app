@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { STORAGE_KEY } from '../constants/config.js';
+import { encodeForLocalStorage } from '../utils/dataCodec.js';
 export function useAppHistory(initialState) {
   const [targetYear, setTargetYear] = useState(initialState.targetYear);
   const [plans, setPlans] = useState(initialState.plans);
@@ -38,11 +39,11 @@ export function useAppHistory(initialState) {
   const writeToStorage = useCallback(() => {
     hasPendingSaveRef.current = false;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(latestPayloadRef.current));
+      localStorage.setItem(STORAGE_KEY, encodeForLocalStorage(latestPayloadRef.current));
       setStorageError(null);
     } catch (err) {
       console.error('Failed to save to localStorage:', err);
-      setStorageError('ブラウザの自動保存容量の上限に達しました。JSONファイルへ保存し、不要な案を削除してください。');
+      setStorageError('ブラウザの自動保存容量の上限に達しました。ファイルへ保存し、不要な案を削除してください。');
     }
   }, []);
 

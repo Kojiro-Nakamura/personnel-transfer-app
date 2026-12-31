@@ -1,4 +1,10 @@
-import { getSnapshots, deleteSnapshot } from './utils/indexedDB.js';
+import { getSnapshots, getSnapshotData, deleteSnapshot } from './utils/indexedDB.js';
+import {
+  DATA_FILE_ACCEPT,
+  decodeDataFromFile,
+  isSupportedDataFileName,
+  stripDataFileExt
+} from './utils/dataCodec.js';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   AlertTriangle, X, Undo, Redo,
@@ -89,8 +95,7 @@ export const AppContent = () => {
     if (!file) return;
 
     try {
-      const text = await file.text();
-      const data = JSON.parse(text);
+      const data = await decodeDataFromFile(file);
       if (data.plans) {
         const planToLoad = data.plans.find(x => x.id === (data.activePlanId || data.plans[0].id)) || data.plans[0];
         const importedEmpsArray = planToLoad.employees || [];
@@ -186,7 +191,7 @@ export const AppContent = () => {
     const files = e.dataTransfer.files;
     if (files && files.length > 0) {
       const file = files[0];
-      if (file.name.endsWith('.json')) {
+      if (isSupportedDataFileName(file.name)) {
         loadJSON(file);
       }
     }
@@ -316,7 +321,7 @@ export const AppContent = () => {
         <div className="absolute inset-0 bg-sky-500/20 backdrop-blur-sm z-[999] flex items-center justify-center border-8 border-sky-500 border-dashed m-2 rounded-xl pointer-events-none transition-all">
           <div className="bg-white px-8 py-6 rounded-2xl shadow-2xl flex flex-col items-center gap-4 animate-in zoom-in duration-200">
             <DownloadCloud className="w-16 h-16 text-sky-500" />
-            <h2 className="text-2xl font-bold text-sky-700">JSONファイルをドロップして読み込み</h2>
+            <h2 className="text-2xl font-bold text-sky-700">データファイル (.jinji / .json) をドロップして読み込み</h2>
           </div>
         </div>
       )}
@@ -357,11 +362,18 @@ export const AppContent = () => {
                 }
             }} className="bg-yellow-500/30 hover:bg-yellow-500/50 border border-yellow-300 text-yellow-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="職員データの矛盾（昇進年度や経過年数など）をチェックする"><AlertTriangle className="w-3.5 h-3.5 mr-1 shrink-0" />矛盾チェック</button>
             <button onClick={() => openModal('chainTransfer')} className="bg-fuchsia-500/30 hover:bg-fuchsia-500/50 border border-fuchsia-300 text-fuchsia-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="玉突き異動表（つなぎ表）を表示する"><GitMerge className="w-3.5 h-3.5 mr-1 shrink-0" />つなぎ表</button>
-            <button onClick={() => openModal('saveFile', { type: 'org', defaultName: (currentFileName ? currentFileName.replace(/\.json$/i, '') : baseFileName) + filterSuffix, options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }], showCountToggle: true, defaultShowCount: true })} className="bg-emerald-500/30 hover:bg-emerald-500/50 border border-emerald-300 text-emerald-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="現在の人事異動案をファイルとして保存する"><Table className="w-3.5 h-3.5 mr-1 shrink-0" />人事異動案</button>
+            <button onClick={() => openModal('saveFile', { type: 'org', defaultName: (currentFileName ? stripDataFileExt(currentFileName) : baseFileName) + filterSuffix, options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }], formatStorageKey: 'jinjian_app_last_export_format', showCountToggle: true, defaultShowCount: true })} className="bg-emerald-500/30 hover:bg-emerald-500/50 border border-emerald-300 text-emerald-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0" title="現在の人事異動案をファイルとして保存する"><Table className="w-3.5 h-3.5 mr-1 shrink-0" />人事異動案</button>
             <button
-              onClick={() => openModal('saveFile', { type: 'json', defaultName: currentFileName ? currentFileName.replace('.json', '') : baseFileName })}
+              onClick={() => openModal('saveFile', {
+                type: 'json',
+                defaultName: currentFileName ? stripDataFileExt(currentFileName) : baseFileName,
+                options: [
+                  { label: '圧縮形式 (.jinji)', value: 'jinji', ext: '.jinji', hint: 'ZIP圧縮して軽量に保存します（推奨・中身は標準ZIP形式）' },
+                  { label: '従来のJSON (.json)', value: 'json', ext: '.json', hint: '従来の非圧縮JSON形式で保存します（テキスト確認・旧版互換用）' }
+                ]
+              })}
               className="relative bg-cyan-500/30 hover:bg-cyan-500/50 border border-cyan-300 text-cyan-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold whitespace-nowrap shrink-0"
-              title={hasUnsavedChanges ? "未保存の変更があります。クリックしてJSONファイルとして保存します" : "現在のデータをJSONファイルとして保存する"}
+              title={hasUnsavedChanges ? "未保存の変更があります。クリックしてデータファイルとして保存します" : "現在のデータをファイルとして保存する"}
             >
               <DownloadCloud className="w-3.5 h-3.5 mr-1 shrink-0" />保存
               {hasUnsavedChanges && (
@@ -370,7 +382,7 @@ export const AppContent = () => {
             </button>
             <button onClick={() => openModal('openFile')} className="bg-slate-400/30 hover:bg-slate-400/50 border border-slate-300 text-slate-50 active:scale-95 transition-all px-2 2xl:px-3 py-1.5 rounded flex items-center justify-center text-xs font-bold shadow-sm whitespace-nowrap shrink-0" title="保存したデータを読み込む"><FolderOpen className="w-3.5 h-3.5 mr-1 shrink-0" />開く</button>
             <div className="w-px h-4 bg-white/25 mx-0.5 shrink-0" aria-hidden="true" />
-            <input type="file" accept=".json" className="hidden" ref={partialImportInputRef} onChange={handlePartialImport} />
+            <input type="file" accept={DATA_FILE_ACCEPT} className="hidden" ref={partialImportInputRef} onChange={handlePartialImport} />
             <SpecialFunctionsMenu
               onOpenRecruitmentSim={handleOpenRecruitmentSim}
               onPartialImport={() => { cancelSelection(); partialImportInputRef.current?.click(); }}
@@ -394,7 +406,7 @@ export const AppContent = () => {
             <button onClick={duplicatePlan} className="flex items-center gap-1 px-4 py-2 text-white/80 hover:text-white text-sm font-bold transition-colors whitespace-nowrap shrink-0" title="現在の案を複製して別案を作成する"><Copy className="w-4 h-4" /> 複製</button>
             {currentFileName && <div className="flex items-center ml-2 px-3 py-1 bg-white/20 text-white shadow-sm rounded-full text-[11px] select-none max-w-[200px] 2xl:max-w-[320px] whitespace-nowrap shrink-0" title={currentFileName}><FileText className="w-3 h-3 mr-1 shrink-0" /><span className="truncate">{currentFileName}</span></div>}
             {hasUnsavedChanges && (
-              <div className="flex items-center ml-1.5 px-2 py-0.5 bg-amber-400/25 border border-amber-300/60 text-amber-100 rounded-full text-[11px] font-bold select-none whitespace-nowrap shrink-0" title="最後のJSON保存または読み込み以降に未保存の変更があります">
+              <div className="flex items-center ml-1.5 px-2 py-0.5 bg-amber-400/25 border border-amber-300/60 text-amber-100 rounded-full text-[11px] font-bold select-none whitespace-nowrap shrink-0" title="最後の保存または読み込み以降に未保存の変更があります">
                 未保存
               </div>
             )}
@@ -519,7 +531,7 @@ export const AppContent = () => {
         departments={departments} 
         targetYear={targetYear} 
         onSave={(u, d, a, ud) => { mutations.bulkProcessEmployees(u, d, a, ud || null); closeModal('bulkEdit'); }} 
-        onExportList={() => openModal('saveFile', { type: 'list', defaultName: currentFileName ? currentFileName.replace('.json', '') + '_職員一覧' : baseFileName + '_職員一覧', options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }] })}
+        onExportList={() => openModal('saveFile', { type: 'list', defaultName: currentFileName ? stripDataFileExt(currentFileName) + '_職員一覧' : baseFileName + '_職員一覧', options: [{ label: 'Excel (.xlsx)', value: 'excel', ext: '.xlsx' }, { label: 'HTML (.html)', value: 'html', ext: '.html' }], formatStorageKey: 'jinjian_app_last_export_format' })}
       />
       <NameEditModal isOpen={modals.dept.isOpen} title="部署編集" data={modals.dept.data} onClose={() => closeModal('dept')} onSave={d => modals.dept.data ? mutations.updateDepartment(modals.dept.data.id, d) : mutations.addDepartment(d)} />
       <NameEditModal isOpen={modals.post.isOpen} title="ポスト編集" data={modals.post.data?.post} onClose={() => closeModal('post')} onSave={d => modals.post.data?.post ? mutations.updatePost(modals.post.data.deptId, modals.post.data.post.id, d) : mutations.addPost(modals.post.data.deptId, d)} />
@@ -533,18 +545,20 @@ export const AppContent = () => {
         onLoadFile={loadJSON}
         onLoadData={(data, fileName) => loadFromData(data, fileName)}
         onListSnapshots={getSnapshots}
+        onGetSnapshotData={getSnapshotData}
         onDeleteSnapshot={deleteSnapshot}
       />
       <FileSaveModal 
         isOpen={modals.saveFile.isOpen} 
         defaultName={modals.saveFile.data?.defaultName} 
-        extension={modals.saveFile.data?.type === 'json' ? '.json' : ''} 
+        extension={modals.saveFile.data?.type === 'json' ? '.jinji' : ''} 
         options={modals.saveFile.data?.options} 
+        formatStorageKey={modals.saveFile.data?.formatStorageKey}
         showCountToggle={modals.saveFile.data?.type === 'org'}
         defaultShowCount={filterLevel === 0}
         onClose={() => closeModal('saveFile')} 
         onSave={(fileName, format, showCount) => { 
-          if (modals.saveFile.data.type === 'json') exportToJSON(fileName); 
+          if (modals.saveFile.data.type === 'json') exportToJSON(fileName, format || 'jinji'); 
           else if (modals.saveFile.data.type === 'org') { 
             if (format === 'excel') exportToExcel(fileName, showCount); 
             else exportToHTML(fileName, showCount); 
